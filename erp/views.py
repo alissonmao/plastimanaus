@@ -1,5 +1,6 @@
 import json
 from collections import defaultdict
+from decimal import Decimal
 from datetime import date, timedelta
 
 from django import forms
@@ -130,6 +131,20 @@ class ApontamentoForm(forms.ModelForm):
         super().__init__(*a, **kw)
         self.fields["maquina"].queryset = Maquina.objects.filter(ativo=True)
         self.fields["turno"].queryset = Turno.objects.filter(ativo=True)
+        # Largura, comprimento e espessura: lista das medidas ativas (Cadastros > Medidas)
+        chave = lambda v: format(Decimal(v).normalize(), "f")  # noqa: E731
+        for campo, tipo, casas in [("largura_mm", "largura", 0), ("comprimento_mm", "comprimento", 0), ("espessura_mm", "espessura", 4)]:
+            antigo = self.fields[campo]
+            valores = list(Medida.objects.filter(tipo=tipo, ativo=True).values_list("valor", flat=True))
+            atual = getattr(self.instance, campo, None)
+            if atual is not None and chave(atual) not in {chave(v) for v in valores}:
+                valores = sorted(valores + [atual])
+            rot = lambda v: f"{Decimal(v):,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")  # noqa: E731
+            self.fields[campo] = forms.TypedChoiceField(
+                label=antigo.label, required=False, coerce=Decimal, empty_value=None,
+                choices=[("", "—")] + [(chave(v), rot(v)) for v in valores])
+            if atual is not None:
+                self.initial[campo] = chave(atual)
 
 
 def apontamentos(request):
