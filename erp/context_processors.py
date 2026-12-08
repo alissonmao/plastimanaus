@@ -19,7 +19,7 @@ GRUPOS = {
     "pedidos": ("Orçamentos e pedidos", [("orc_lista", "Orçamentos"), ("orc_funil", "Funil"), ("ped_lista", "Pedidos de venda"),
                                          ("fat_pedidos", "Pedidos (Omie)"), ("vendas_plasti", "Pedidos e metas (Plasti)")]),
     "whats": ("WhatsApp", [("wa_conversas", "Conversas"), ("wa_atendimento", "Atendimento"), ("wa_campanhas", "Campanhas"),
-                           ("wa_config", "Configurar")]),
+                           ("wa_conectar", "Conectar celular"), ("wa_config", "Configurar")]),
     "compras": ("Compras", [("cmp_solicitacoes", "Solicitações"), ("cmp_cotacoes", "Cotações"), ("cmp_aprovacao", "Aprovação"),
                             ("cmp_pedidos", "Pedidos de compra"), ("cmp_fornecedores", "Fornecedores")]),
     "almox": ("Almoxarifado", [("alm_estoque", "Estoque de uso e consumo"), ("alm_entregas", "Entregas"),

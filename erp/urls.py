@@ -6,7 +6,7 @@ from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
 from . import almoxarifado as alm
-from . import auditoria, compras, conciliacao, custos, dda, orcamentos
+from . import auditoria, compras, conciliacao, custos, dda, orcamentos, whats
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
@@ -103,5 +103,16 @@ urlpatterns = [
     path("almoxarifado/entregas/<int:sol_pk>/", alm.entregar, name="alm_entregar"),
     path("almoxarifado/movimentos/", alm.movimentos, name="alm_movimentos"),
     path("almoxarifado/inventario/", alm.inventario, name="alm_inventario"),
+    path("whatsapp/hook/", whats.hook, name="wa_hook"),
+    path("vendas/whatsapp/", whats.conversas, name="wa_conversas"),
+    path("vendas/whatsapp/conversa/<int:pk>/", whats.conversa_acao, name="wa_conversa_acao"),
+    path("vendas/whatsapp/conversa/<int:pk>/resumo/", whats.ia_resumo, name="wa_ia_resumo"),
+    path("vendas/whatsapp/conversa/<int:pk>/orcamento/", whats.ia_orcamento, name="wa_ia_orcamento"),
+    path("vendas/whatsapp/conectar/", whats.conectar, name="wa_conectar"),
+    path("vendas/whatsapp/conectar/estado/", whats.conectar_estado, name="wa_conectar_estado"),
+    path("vendas/whatsapp/atendimento/", whats.atendimento, name="wa_atendimento"),
+    path("vendas/whatsapp/campanhas/", whats.campanhas, name="wa_campanhas"),
+    path("vendas/whatsapp/campanhas/<int:pk>/", whats.campanha_acao, name="wa_campanha_acao"),
+    path("vendas/whatsapp/configuracao/", whats.config, name="wa_config"),
     path("saude/", lambda r: HttpResponse("ok"), name="saude"),
 ]

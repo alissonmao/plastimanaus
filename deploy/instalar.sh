@@ -7,6 +7,8 @@ REPO=https://github.com/alissonmao/plastimanaus.git
 
 apt-get update
 apt-get install -y python3 python3-venv python3-pip postgresql nginx git
+# WhatsApp dos vendedores (QR code) roda em Node 20+ (pacote oficial do NodeSource)
+command -v node >/dev/null 2>&1 && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || { curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs; }
 
 id plastimanaus >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin plastimanaus
 [ -d "$APP/.git" ] || git clone "$REPO" "$APP"

@@ -1,0 +1,9 @@
+[Unit]
+Description=Avisos do sistema pela Z-API (resumo do dia e problemas críticos)
+
+[Service]
+Type=oneshot
+User=plastimanaus
+WorkingDirectory=/opt/plastimanaus
+EnvironmentFile=/opt/plastimanaus/.env
+ExecStart=/opt/plastimanaus/.venv/bin/python manage.py whats_avisos

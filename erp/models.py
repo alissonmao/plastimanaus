@@ -1042,3 +1042,135 @@ class ReservaAlmox(models.Model):
 
     class Meta:
         db_table = "almox_reservas"
+
+
+# ===================================================================== WhatsApp de vendas
+class WaSessao(models.Model):
+    """Celular do vendedor conectado pelo QR code (serviço plastimanaus-whats)."""
+    usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wa_sessao")
+    status = models.CharField(max_length=20, default="desconectado")
+    fone = models.CharField(max_length=20, blank=True)
+    nome = models.CharField(max_length=120, blank=True)
+    motivo = models.CharField(max_length=200, blank=True)
+    atualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "wa_sessoes"
+
+    @property
+    def chave(self):
+        return f"u{self.usuario_id}"
+
+
+class WaConversa(models.Model):
+    dono = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wa_conversas")
+    jid = models.CharField(max_length=80)
+    fone = models.CharField(max_length=20, blank=True, db_index=True)
+    nome = models.CharField("nome no WhatsApp", max_length=120, blank=True)
+    cliente = models.CharField(max_length=300, blank=True, db_index=True)
+    ultima_em = models.DateTimeField(null=True, db_index=True)
+    ultima_texto = models.CharField(max_length=200, blank=True)
+    espera_desde = models.DateTimeField("cliente esperando desde", null=True, blank=True)
+    nao_lidas = models.PositiveIntegerField(default=0)
+    arquivada = models.BooleanField(default=False)
+    sem_campanha = models.BooleanField("não quer receber campanhas", default=False)
+
+    class Meta:
+        db_table = "wa_conversas"
+        ordering = ["-ultima_em"]
+        constraints = [models.UniqueConstraint(fields=["dono", "jid"], name="wa_conversa_dono_jid")]
+
+    @property
+    def titulo(self):
+        return self.cliente or self.nome or self.fone or self.jid.split("@")[0]
+
+
+class WaMensagem(models.Model):
+    conversa = models.ForeignKey(WaConversa, on_delete=models.CASCADE, related_name="mensagens")
+    msg_id = models.CharField(max_length=80)
+    from_me = models.BooleanField(default=False)
+    tipo = models.CharField(max_length=20, default="texto")
+    texto = models.TextField(blank=True)
+    em = models.DateTimeField(db_index=True)
+    origem = models.CharField(max_length=20, blank=True)  # '' celular | sistema | campanha | orcamento
+    tempo_resposta_min = models.PositiveIntegerField(null=True, blank=True)  # na 1ª resposta depois de o cliente esperar
+
+    class Meta:
+        db_table = "wa_mensagens"
+        ordering = ["em", "id"]
+        constraints = [models.UniqueConstraint(fields=["conversa", "msg_id"], name="wa_msg_unica")]
+
+
+class WaConfig(models.Model):
+    hora_ini = models.TimeField("início do expediente", default="07:30")
+    hora_fim = models.TimeField("fim do expediente", default="17:30")
+    sabado = models.BooleanField("atende no sábado", default=False)
+    parada_min = models.PositiveIntegerField("conversa parada depois de (minutos de expediente)", default=30)
+    campanha_por_dia = models.PositiveIntegerField("campanha: máximo por celular por dia", default=40)
+    campanha_intervalo = models.PositiveIntegerField("campanha: segundos entre mensagens", default=45)
+    resumo_ligado = models.BooleanField("mandar o resumo do dia pela Z-API", default=False)
+    resumo_hora = models.TimeField("hora do resumo", default="18:00")
+    criticos_ligado = models.BooleanField("avisar problemas críticos novos pela Z-API", default=False)
+    resumo_enviado = models.DateField(null=True, blank=True)
+    criticos_avisados = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        db_table = "wa_config"
+
+    @classmethod
+    def atual(cls):
+        return cls.objects.first() or cls.objects.create()
+
+
+class WaDestinatario(models.Model):
+    """Quem recebe os avisos do sistema pelo número da Z-API."""
+    nome = models.CharField(max_length=120)
+    fone = models.CharField(max_length=20)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    resumo = models.BooleanField("resumo do dia", default=True)
+    criticos = models.BooleanField("problemas críticos", default=True)
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "wa_destinatarios"
+        ordering = ["nome"]
+
+
+class WaAviso(models.Model):
+    destino = models.CharField(max_length=20)
+    nome = models.CharField(max_length=120, blank=True)
+    tipo = models.CharField(max_length=20)  # resumo | critico | teste
+    texto = models.TextField()
+    ok = models.BooleanField(default=False)
+    erro = models.CharField(max_length=300, blank=True)
+    em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "wa_avisos"
+        ordering = ["-em"]
+
+
+class WaCampanha(models.Model):
+    nome = models.CharField(max_length=120)
+    texto = models.TextField(help_text="Use {nome} para o nome do cliente.")
+    dono = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+", help_text="Sai pelo celular deste vendedor.")
+    filtro = models.CharField(max_length=200, blank=True)
+    situacao = models.CharField(max_length=12, default="rascunho")  # rascunho | enviando | pausada | concluida
+    criada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "wa_campanhas"
+        ordering = ["-criada_em"]
+
+
+class WaCampanhaEnvio(models.Model):
+    campanha = models.ForeignKey(WaCampanha, on_delete=models.CASCADE, related_name="envios")
+    conversa = models.ForeignKey(WaConversa, on_delete=models.CASCADE)
+    status = models.CharField(max_length=10, default="fila")  # fila | enviado | erro | pulado
+    erro = models.CharField(max_length=200, blank=True)
+    enviado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "wa_campanha_envios"
+        constraints = [models.UniqueConstraint(fields=["campanha", "conversa"], name="wa_camp_conversa")]

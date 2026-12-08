@@ -1,0 +1,13 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>De<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label><label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label><button class="btn">Filtrar</button></form>
+<p class="helptext">Tempo de resposta: do primeiro "oi" do cliente sem resposta até a resposta, contando só o expediente ({{ cfg.hora_ini|time:"H:i" }}–{{ cfg.hora_fim|time:"H:i" }}). Parada: cliente esperando há mais de {{ cfg.parada_min }} min.</p>
+<div class="card"><div class="tabela"><table><tr><th>Vendedor</th><th>Celular</th><th class="n">Conversas</th><th class="n">Recebidas</th><th class="n">Enviadas</th><th class="n">Tempo médio de resposta</th><th class="n">Paradas agora</th></tr>
+{% for l in linhas %}<tr><td><a href="{% url 'wa_conversas' %}?u={{ l.u.pk }}">{{ l.u.get_full_name|default:l.u.username }}</a></td>
+<td>{% if l.sessao.status == 'conectado' %}<span class="st ok">conectado</span>{% else %}<span class="st neg">desconectado</span>{% endif %}</td>
+<td class="n">{{ l.conv }}</td><td class="n">{{ l.rec }}</td><td class="n">{{ l.env }}</td><td class="n">{% if l.tempo is not None %}{{ l.tempo|num:0 }} min{% else %}—{% endif %}</td>
+<td class="n">{% if l.paradas %}<span class="st neg">{{ l.paradas }}</span>{% else %}0{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7">Ninguém conectou o celular ainda (Conectar celular).</td></tr>{% endfor %}</table></div></div>
+{% if paradas %}<div class="card"><h3>Conversas paradas</h3><div class="tabela"><table><tr><th>Cliente</th><th>Vendedor</th><th>Última mensagem</th><th class="n">Esperando</th></tr>
+{% for c in paradas %}<tr><td><a href="{% url 'wa_conversas' %}?c={{ c.pk }}&u={{ c.dono_id }}">{{ c.titulo }}</a></td><td>{{ c.dono.get_full_name|default:c.dono.username }}</td><td>{{ c.ultima_texto|truncatechars:60 }}</td><td class="n"><span class="st neg">{{ c.espera_min }} min</span></td></tr>{% endfor %}</table></div></div>{% endif %}
+{% endblock %}

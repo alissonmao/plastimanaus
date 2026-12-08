@@ -7,3 +7,7 @@ staticfiles/
 media/
 .DS_Store
 .cache/
+
+# WhatsApp dos vendedores (sessões e dependências ficam só no servidor)
+whats/node_modules/
+whats/auth/

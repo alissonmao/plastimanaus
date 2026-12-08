@@ -14,6 +14,9 @@ CHAVES = [
     ("ELEVENLABS_API_KEY", "ElevenLabs: chave da API", "elevenlabs.io → Profile → API Keys. Voz do Angel.", True),
     ("ELEVENLABS_VOICE_ID", "ElevenLabs: ID da voz feminina", "Na biblioteca de vozes, copie o Voice ID da voz escolhida para o Angel.", False),
     ("ANGEL_WHATSAPP", "WhatsApp do Angel (número dedicado)", "Número do chip do Angel, com DDD. O pareamento é por QR code.", False),
+    ("ZAPI_INSTANCIA", "Z-API: ID da instância (avisos do sistema)", "No painel da Z-API → Instâncias → copie o ID da instância do número que manda os avisos do sistema (resumo do dia, críticos).", False),
+    ("ZAPI_TOKEN", "Z-API: token da instância", "Na mesma instância da Z-API, o Token.", True),
+    ("ZAPI_CLIENT_TOKEN", "Z-API: token de segurança da conta", "Z-API → Segurança → Token de segurança da conta (Client-Token). Deixe vazio se não usa.", True),
     ("ANGEL_TOKEN", "Token interno do Angel", "Gerado automaticamente. É a senha que o Angel usa para falar com o ERP. Gere outro para revogar.", True),
 ]
 NOMES = [c[0] for c in CHAVES]

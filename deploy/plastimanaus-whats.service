@@ -1,0 +1,15 @@
+[Unit]
+Description=WhatsApp dos vendedores (Plasti Manaus) - celulares conectados por QR code
+After=network.target plastimanaus.service
+
+[Service]
+User=plastimanaus
+Group=www-data
+WorkingDirectory=/opt/plastimanaus/whats
+Environment=ENV_FILE=/opt/plastimanaus/.env
+ExecStart=/usr/bin/env node index.mjs
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

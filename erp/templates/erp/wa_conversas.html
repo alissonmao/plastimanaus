@@ -1,0 +1,38 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<style>.wa{display:grid;grid-template-columns:340px 1fr;gap:14px}.wa-lista a{display:block;padding:9px 10px;border-bottom:1px solid var(--borda,#eee);color:inherit;text-decoration:none}
+.wa-lista a.on{background:rgba(160,120,30,.12)}.wa-lista small{color:#777;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-msgs{max-height:58vh;overflow:auto;padding:8px;background:#f4f1ea;border-radius:10px}.wa-m{max-width:72%;margin:4px 0;padding:6px 10px;border-radius:10px;background:#fff;white-space:pre-wrap}
+.wa-m.eu{margin-left:auto;background:#dcf5d0}.wa-m small{display:block;color:#888;font-size:11px;text-align:right}.nl{background:#1a7f37;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;float:right}
+@media(max-width:900px){.wa{grid-template-columns:1fr}}</style>
+{% if not sessao or sessao.status != "conectado" %}<div class="card"><b>O celular {% if dono.pk == request.user.pk %}seu {% endif %}não está conectado.</b> <a class="btn" href="{% url 'wa_conectar' %}{% if dono.pk != request.user.pk %}?u={{ dono.pk }}{% endif %}">Conectar pelo QR code</a></div>{% endif %}
+<form class="card filtros" method="get">
+{% if gestor %}<label>Vendedor<select name="u" onchange="this.form.submit()"><option value="{{ request.user.pk }}">Eu</option>{% for x in donos %}{% if x.pk != request.user.pk %}<option value="{{ x.pk }}" {% if x.pk == dono.pk %}selected{% endif %}>{{ x.get_full_name|default:x.username }}</option>{% endif %}{% endfor %}</select></label>{% endif %}
+<label>Mostrar<select name="so"><option value="">Conversas</option><option value="esperando" {% if so == 'esperando' %}selected{% endif %}>Esperando resposta</option><option value="arquivadas" {% if so == 'arquivadas' %}selected{% endif %}>Arquivadas</option></select></label>
+<label>Nome, cliente ou telefone<input name="q" value="{{ q }}"></label><button class="btn">Filtrar</button></form>
+<div class="wa"><div class="card wa-lista" style="padding:0;max-height:70vh;overflow:auto">
+{% for c in lista %}<a href="?c={{ c.pk }}{% if dono.pk != request.user.pk %}&u={{ dono.pk }}{% endif %}{% if so %}&so={{ so }}{% endif %}" class="{% if conv and conv.pk == c.pk %}on{% endif %}">
+{% if c.nao_lidas %}<span class="nl">{{ c.nao_lidas }}</span>{% endif %}<b>{{ c.titulo|truncatechars:34 }}</b>
+{% if c.espera_min is not None %}<span class="st {% if c.espera_min >= parada %}neg{% else %}warn{% endif %}">{{ c.espera_min }} min</span>{% endif %}
+<small>{{ c.ultima_em|date:"d/m H:i" }} · {{ c.ultima_texto }}</small></a>
+{% empty %}<p style="padding:12px">Nenhuma conversa.</p>{% endfor %}</div>
+<div class="card">{% if conv %}
+<h3>{{ conv.titulo }} <small class="helptext">{{ conv.fone }}{% if conv.nome and conv.cliente %} · {{ conv.nome }}{% endif %}</small></h3>
+<form method="post" action="{% url 'wa_conversa_acao' conv.pk %}" class="filtros">{% csrf_token %}
+<label>Cliente<input name="cliente" value="{{ conv.cliente }}" list="wa-clientes" style="min-width:260px"></label><button class="btn sec" name="acao" value="cliente">Ligar ao cliente</button>
+{% if conv.espera_desde %}<button class="btn sec" name="acao" value="respondida" title="Já resolvi por telefone ou pessoalmente">Respondida</button>{% endif %}
+<button class="btn sec" name="acao" value="arquivar">{% if conv.arquivada %}Desarquivar{% else %}Arquivar{% endif %}</button>
+<button class="btn sec" name="acao" value="sem_campanha">{% if conv.sem_campanha %}Voltar a receber campanhas{% else %}Não quer receber campanhas{% endif %}</button></form>
+<datalist id="wa-clientes">{% for n in clientes %}<option value="{{ n }}">{% endfor %}</datalist>
+<p><button class="btn sec" type="button" id="wa-resumo" data-url="{% url 'wa_ia_resumo' conv.pk %}">Resumo com IA</button>
+<form method="post" action="{% url 'wa_ia_orcamento' conv.pk %}" style="display:inline">{% csrf_token %}<button class="btn sec" {% if not conv.cliente %}disabled title="Ligue a conversa a um cliente primeiro"{% endif %}>Rascunho de orçamento com IA</button></form>
+{% for o in orcs %} · <a href="{% url 'orc_ver' o.pk %}">Orç. {{ o.numero }} ({{ o.get_situacao_display }})</a>{% endfor %}</p>
+<div id="wa-resumo-txt" class="card" style="display:none;white-space:pre-wrap"></div>
+<div class="wa-msgs" id="wa-msgs">{% for m in msgs %}<div class="wa-m {% if m.from_me %}eu{% endif %}">{% if m.tipo != 'texto' %}<i>[{{ m.tipo }}]</i> {% endif %}{{ m.texto }}<small>{{ m.em|date:"d/m H:i" }}{% if m.origem == 'campanha' %} · campanha{% elif m.origem == 'sistema' %} · pelo sistema{% endif %}{% if m.tempo_resposta_min is not None %} · respondeu em {{ m.tempo_resposta_min }} min{% endif %}</small></div>{% empty %}<p>Sem mensagens.</p>{% endfor %}</div>
+<form method="post" action="{% url 'wa_conversa_acao' conv.pk %}" class="filtros" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="acao" value="enviar">
+<textarea name="texto" rows="2" style="flex:1" placeholder="Escreva a resposta"></textarea><button class="btn">Enviar</button></form>
+<script>(function(){var b=document.getElementById("wa-msgs");b.scrollTop=b.scrollHeight;var r=document.getElementById("wa-resumo");
+r.onclick=function(){r.disabled=true;r.textContent="Resumindo…";fetch(r.dataset.url,{method:"POST",headers:{"X-CSRFToken":"{{ csrf_token }}"}}).then(function(x){return x.json()}).then(function(d){
+var t=document.getElementById("wa-resumo-txt");t.style.display="";t.textContent=d.texto||d.erro;r.disabled=false;r.textContent="Resumo com IA"})}})();</script>
+{% else %}<p>Escolha uma conversa.</p>{% endif %}</div></div>
+{% endblock %}

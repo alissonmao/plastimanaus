@@ -1,0 +1,24 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<div class="card"><h3>Situação</h3>
+<p>Serviço dos celulares (QR code): {% if servico_ok %}<span class="st ok">instalado</span>{% else %}<span class="st neg">não instalado no servidor</span>{% endif %}
+· Número do sistema (Z-API): {% if zapi_ok %}<span class="st ok">configurado</span>{% else %}<span class="st neg">falta cadastrar</span> em <a href="{% url 'sec_integracoes' %}">Sistema → Integrações</a>{% endif %}</p></div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="acao" value="config"><h3>Expediente e campanhas</h3>
+<div class="filtros" style="flex-wrap:wrap"><label>Início<input type="time" name="hora_ini" value="{{ cfg.hora_ini|time:'H:i' }}"></label><label>Fim<input type="time" name="hora_fim" value="{{ cfg.hora_fim|time:'H:i' }}"></label>
+<label><input type="checkbox" name="sabado" {% if cfg.sabado %}checked{% endif %}> Atende no sábado</label>
+<label>Parada depois de (min)<input name="parada_min" value="{{ cfg.parada_min }}" size="5"></label>
+<label>Campanha: máximo por dia por celular<input name="campanha_por_dia" value="{{ cfg.campanha_por_dia }}" size="5"></label>
+<label>Segundos entre mensagens (mín. 15)<input name="campanha_intervalo" value="{{ cfg.campanha_intervalo }}" size="5"></label></div>
+<h3>Avisos do sistema (Z-API)</h3>
+<div class="filtros" style="flex-wrap:wrap"><label><input type="checkbox" name="resumo_ligado" {% if cfg.resumo_ligado %}checked{% endif %}> Mandar o resumo do dia às</label><input type="time" name="resumo_hora" value="{{ cfg.resumo_hora|time:'H:i' }}">
+<label><input type="checkbox" name="criticos_ligado" {% if cfg.criticos_ligado %}checked{% endif %}> Avisar problema crítico novo (conferido a cada 10 min)</label></div>
+<button class="btn">Salvar</button></form>
+<div class="card"><h3>Quem recebe os avisos</h3><div class="tabela"><table><tr><th>Nome</th><th>Telefone</th><th>Resumo</th><th>Críticos</th><th></th></tr>
+{% for d in dest %}<tr><td>{{ d.nome }}</td><td>{{ d.fone }}</td><td>{{ d.resumo|yesno:"sim,não" }}</td><td>{{ d.criticos|yesno:"sim,não" }}</td>
+<td><form method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ d.pk }}"><button class="btn sec" name="acao" value="tirar">tirar</button></form></td></tr>{% endfor %}</table></div>
+<form method="post" class="filtros">{% csrf_token %}<input type="hidden" name="acao" value="destinatario"><label>Nome<input name="nome"></label><label>Telefone com DDD<input name="fone"></label>
+<label><input type="checkbox" name="resumo" checked> Resumo</label><label><input type="checkbox" name="criticos" checked> Críticos</label><button class="btn sec">+ Incluir</button></form>
+<form method="post" class="filtros">{% csrf_token %}<button class="btn sec" name="acao" value="teste">Mandar mensagem de teste</button><button class="btn sec" name="acao" value="resumo">Mandar o resumo agora</button></form></div>
+{% if avisos %}<div class="card"><h3>Últimos avisos</h3><div class="tabela"><table><tr><th>Quando</th><th>Para</th><th>Tipo</th><th>Resultado</th></tr>
+{% for a in avisos %}<tr><td>{{ a.em|date:"d/m H:i" }}</td><td>{{ a.nome }} {{ a.destino }}</td><td>{{ a.tipo }}</td><td>{% if a.ok %}<span class="st ok">ok</span>{% else %}<span class="st neg">{{ a.erro|truncatechars:80 }}</span>{% endif %}</td></tr>{% endfor %}</table></div></div>{% endif %}
+{% endblock %}

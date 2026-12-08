@@ -1,0 +1,24 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+{% if gestor %}<form class="card filtros" method="get"><label>Conectar o celular de<select name="u" onchange="this.form.submit()">{% for x in usuarios %}<option value="{{ x.pk }}" {% if x.pk == dono.pk %}selected{% endif %}>{{ x.get_full_name|default:x.username }}</option>{% endfor %}</select></label></form>{% endif %}
+<div class="card" style="max-width:640px">
+<h3>WhatsApp de {{ dono.get_full_name|default:dono.username }}</h3>
+<div id="wa-estado"><p>Situação: <b id="wa-st">{% if sessao %}{{ sessao.status }}{% else %}desconectado{% endif %}</b>
+<span id="wa-me">{% if sessao.fone %} · {{ sessao.fone }} {{ sessao.nome }}{% endif %}</span></p>
+{% if sessao.motivo %}<p class="helptext">{{ sessao.motivo }}</p>{% endif %}</div>
+<div id="wa-qr" style="display:none;text-align:center"><img id="wa-qr-img" alt="QR code" style="width:300px;height:300px"><p class="helptext">No celular: WhatsApp → ⋮ (ou Configurações) → Aparelhos conectados → Conectar um aparelho → aponte para este código.</p></div>
+<form method="post" class="filtros">{% csrf_token %}
+<button class="btn" name="acao" value="iniciar">Mostrar o QR code</button>
+<button class="btn sec" name="acao" value="sair" onclick="return confirm('Desconectar este celular do sistema?')">Desconectar</button></form>
+<p class="helptext">O celular continua funcionando normal. As conversas novas aparecem em Conversas, ligadas ao cliente. Grupos ficam de fora.</p></div>
+<script>
+(function(){var u="{% url 'wa_conectar_estado' %}{% if dono.pk != request.user.pk %}?u={{ dono.pk }}{% endif %}",n=0;
+function ver(){fetch(u).then(function(r){return r.json()}).then(function(e){
+  var st={conectado:"conectado ✅",qr:"esperando ler o QR code",conectando:"conectando…",desconectado:"desconectado",erro:"erro: "+(e.erro||"")}[e.status]||e.status;
+  document.getElementById("wa-st").textContent=st;
+  if(e.me&&e.me.fone)document.getElementById("wa-me").textContent=" · "+e.me.fone+" "+(e.me.nome||"");
+  var q=document.getElementById("wa-qr");if(e.qr_img){q.style.display="";document.getElementById("wa-qr-img").src=e.qr_img}else{q.style.display="none"}
+  if(++n<120&&(e.status=="qr"||e.status=="conectando"))setTimeout(ver,2500)}).catch(function(){})}
+ver()})();
+</script>
+{% endblock %}
