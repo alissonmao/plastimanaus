@@ -13,6 +13,8 @@ grep -q '^SECRETARIA_CHAVE=.\+' .env || echo "SECRETARIA_CHAVE=$(.venv/bin/pytho
 chown -R plastimanaus:www-data /opt/plastimanaus
 cp deploy/omie-sync.service deploy/omie-sync.timer deploy/secretaria-rotinas.service deploy/secretaria-rotinas.timer deploy/omie-auditoria.service deploy/omie-auditoria.timer deploy/plastimanaus-autopublicar.service deploy/plastimanaus-autopublicar.timer /etc/systemd/system/
 systemctl daemon-reload
+# Compressão e HTTP/2 no nginx (testado antes de aplicar; se o nginx recusar, nada muda)
+bash deploy/nginx-desempenho.sh || true
 # Rotinas da Secretaria (lembretes, agenda, triagem, briefing): sempre ligadas; sem WhatsApp os avisos só ficam registrados
 systemctl enable --now secretaria-rotinas.timer >/dev/null 2>&1 || true
 # Auditoria Omie: lê só Entradas e Saídas de hora em hora (7h–19h)
