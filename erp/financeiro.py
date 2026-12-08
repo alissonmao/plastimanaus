@@ -304,6 +304,13 @@ def dre(request):
     regime = request.GET.get("regime", "caixa")
     ano = int(request.GET.get("ano") or date.today().year)
     linhas = defaultdict(lambda: defaultdict(lambda: Z))  # (tipo, grupo, categoria) -> mes -> valor
+    # Clique num valor: lançamentos daquela conta (tipo/grupo/categoria) e mês
+    dt, dg, dc = request.GET.get("dt", ""), request.GET.get("dg"), request.GET.get("dc")
+    try:
+        dm = int(request.GET.get("dm") or 0)
+    except ValueError:
+        dm = 0
+    detalhe = [] if dt else None
     for r in _base():
         if regime == "caixa":
             d, v = r.data_pagamento, r.valor_pago
@@ -312,7 +319,10 @@ def dre(request):
         if not d or d.year != ano or not v:
             continue
         tipo = "Receitas" if r.valor_conta > 0 else "Despesas"
-        linhas[(tipo, r.grupo or "(sem grupo)", r.categoria or "(sem)")][d.month] += v
+        g, c = r.grupo or "(sem grupo)", r.categoria or "(sem)"
+        linhas[(tipo, g, c)][d.month] += v
+        if dt and (dt == "Resultado" or tipo == dt) and (dg is None or g == dg) and (dc is None or c == dc) and (not dm or d.month == dm):
+            detalhe.append((r, d, v))
     meses = sorted({m for v in linhas.values() for m in v})
     estrutura = []
     resultado = defaultdict(lambda: Z)
@@ -328,23 +338,30 @@ def dre(request):
             for _, vals in cats:
                 for m, v in vals.items():
                     tot_g[m] += v
-            cats_fmt = sorted(([c, [vals.get(m, Z) for m in meses], sum(vals.values(), Z)] for c, vals in cats), key=lambda x: abs(x[2]), reverse=True)
-            blocos.append([g, [tot_g.get(m, Z) for m in meses], sum(tot_g.values(), Z), cats_fmt])
+            cats_fmt = sorted(([c, [(m, vals.get(m, Z)) for m in meses], sum(vals.values(), Z)] for c, vals in cats), key=lambda x: abs(x[2]), reverse=True)
+            blocos.append([g, [(m, tot_g.get(m, Z)) for m in meses], sum(tot_g.values(), Z), cats_fmt])
             for m, v in tot_g.items():
                 tot_tipo[m] += v
         blocos.sort(key=lambda b: abs(b[2]), reverse=True)
         for m, v in tot_tipo.items():
             resultado[m] += v
-        estrutura.append(dict(tipo=tipo, blocos=blocos, totais=[tot_tipo.get(m, Z) for m in meses], total=sum(tot_tipo.values(), Z)))
+        estrutura.append(dict(tipo=tipo, blocos=blocos, totais=[(m, tot_tipo.get(m, Z)) for m in meses], total=sum(tot_tipo.values(), Z)))
     res = [resultado.get(m, Z) for m in meses]
-    rec = estrutura[0]["totais"]
+    rec = [v for _, v in estrutura[0]["totais"]]
     margem = [(r / x) if x else None for r, x in zip(res, rec)]
     anos = sorted({d.year for d in _base().exclude(data_pagamento=None).values_list("data_pagamento", flat=True)} | {date.today().year})
+    det = None
+    if detalhe is not None:
+        detalhe.sort(key=lambda x: (-abs(x[2]), x[1]))
+        partes = [p for p in (dt if dt != "Resultado" else "Receitas e despesas", dg, dc) if p]
+        det = dict(titulo=" › ".join(partes) + f" · {C.MESES[dm - 1] if dm else 'ano todo'}/{ano}", itens=detalhe,
+                   total=sum((x[2] for x in detalhe), Z), data_txt="pagamento" if regime == "caixa" else "emissão")
     return render(request, "erp/fin_dre.html", dict(
+        det=det, sel=dict(dt=dt, dg=dg, dc=dc, dm=dm),
         titulo="DRE gerencial", estrutura=estrutura, meses=[C.MESES[m - 1] for m in meses], res=res, res_total=sum(res, Z),
         margem=margem, regime=regime, ano=ano, anos=anos,
         graf=js(dict(labels=[C.MESES[m - 1] for m in meses], rec=[float(x) for x in rec],
-                     desp=[float(x) for x in estrutura[1]["totais"]], res=[float(x) for x in res]))))
+                     desp=[float(v) for _, v in estrutura[1]["totais"]], res=[float(x) for x in res]))))
 
 
 # ===================================================================== Extrato por conta corrente
