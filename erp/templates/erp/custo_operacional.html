@@ -1,0 +1,27 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>Mês<select name="mes" onchange="this.form.submit()">{% for v, t in meses %}<option value="{{ v }}" {% if v == mes %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+{% if c.sem_conferir %}<span class="st warn">{{ c.sem_conferir }} categoria(s) com classe sugerida — <a href="{% url 'custo_classificacao' %}">conferir</a></span>{% endif %}</form>
+<h2 class="hoje-area">Média dos últimos {{ cfg.meses_media }} meses fechados (é o valor usado no orçamento)</h2>
+<div class="kpis"><div class="kpi"><small>Custo operacional por kg</small><b>{{ md.por_kg|brl|default:"—" }}</b><small>fábrica {{ md.fabrica_kg|brl }} · despesas {{ md.despesas_kg|brl }}</small></div>
+<div class="kpi"><small>Matéria-prima por kg</small><b>{{ md.mp_kg|brl|default:"—" }}</b><small>paga ÷ kg produzido</small></div>
+<div class="kpi"><small>Custo total por kg</small><b>{{ md.total_kg|brl|default:"—" }}</b><small>operacional + matéria-prima</small></div>
+<div class="kpi"><small>Preço sugerido por kg</small><b class="ok">{{ sugerido_op|brl|default:"—" }}</b><small>margem alvo {{ cfg.margem|num:0 }}%</small></div>
+<div class="kpi"><small>Kg na média</small><b>{{ md.kg|num:0 }}</b><small>{% if cfg.base_kg == "extrusao" %}OK da extrusão{% else %}OK de todos os setores{% endif %}</small></div></div>
+<h2 class="hoje-area">{{ c.ini|date:"F/Y"|capfirst }}</h2>
+<div class="kpis"><div class="kpi"><small>Fábrica</small><b>{{ c.fabrica|brl|default:"—" }}</b><small>inclui depreciação {{ c.depreciacao|brl }} e provisão {{ c.provisao|brl }}</small></div>
+<div class="kpi"><small>Despesas da empresa</small><b>{{ c.despesas|brl|default:"—" }}</b></div><div class="kpi"><small>Custo operacional</small><b>{{ c.operacional|brl|default:"—" }}</b></div>
+<div class="kpi"><small>Kg produzidos</small><b>{{ c.kg|num:0 }}</b></div><div class="kpi"><small>Por kg</small><b>{{ c.por_kg|brl|default:"—" }}</b></div>
+<div class="kpi"><small>Matéria-prima paga</small><b>{{ c.materia_prima|brl|default:"—" }}</b><small>fora do operacional</small></div><div class="kpi"><small>Fora do custo</small><b>{{ c.fora|brl|default:"—" }}</b></div></div>
+<div class="card"><h2>Contas pagas no mês</h2><div class="tabela"><table><tr><th>Categoria do Omie</th><th>Classe</th><th class="n">Títulos</th><th class="n">Pago</th></tr>
+{% for l in c.contas %}<tr><td>{{ l.categoria }}</td><td>{{ l.classe_rot }}{% if l.classe == "fabrica" and l.pct < 100 %} ({{ l.pct|num:0 }}%){% endif %}{% if not l.conferida %} <span class="st warn" title="Classe sugerida pelo nome">sugerida</span>{% endif %}</td><td class="n">{{ l.n }}</td><td class="n">{{ l.valor|brl }}</td></tr>
+{% empty %}<tr><td colspan="4">Nada pago neste mês.</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h2>Mês a mês da média</h2><table><tr><th>Mês</th><th class="n">Operacional</th><th class="n">Kg</th><th class="n">Por kg</th><th class="n">MP por kg</th></tr>
+{% for x in md.meses %}<tr><td>{{ x.ini|date:"m/Y" }}</td><td class="n">{{ x.operacional|brl }}</td><td class="n">{{ x.kg|num:0 }}</td><td class="n">{{ x.por_kg|brl }}</td><td class="n">{{ x.mp_kg|brl }}</td></tr>{% endfor %}</table>
+{% if user.is_staff %}<h2 style="margin-top:16px">Parâmetros</h2><form method="post" class="filtros">{% csrf_token %}
+<label>Margem alvo %<input name="margem" value="{{ cfg.margem|num:2 }}" size="6"></label><label>Depreciação por mês<input name="depreciacao" value="{{ cfg.depreciacao|num:2 }}" size="10"></label>
+<label>Provisão 13º/férias por mês<input name="provisao" value="{{ cfg.provisao|num:2 }}" size="10"></label><label>Meses na média<input name="meses_media" value="{{ cfg.meses_media }}" size="3"></label>
+<label>Kg de referência<select name="base_kg"><option value="extrusao" {% if cfg.base_kg == "extrusao" %}selected{% endif %}>OK da extrusão</option><option value="todos" {% if cfg.base_kg == "todos" %}selected{% endif %}>OK de todos os setores</option></select></label>
+<button class="btn">Salvar</button></form>{% endif %}</div>
+<p class="helptext">Pago pela data de pagamento. Custo por kg = (fábrica + despesas) ÷ kg OK. A extrusão é a base padrão para não contar duas vezes a bobina que vira sacola no corte. Preço sugerido = (operacional + matéria-prima por kg) ÷ (1 − margem).</p>
+{% endblock %}

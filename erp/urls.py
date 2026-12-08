@@ -5,7 +5,7 @@ from . import faturamento as fat
 from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
-from . import auditoria, conciliacao, dda
+from . import auditoria, conciliacao, custos, dda
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
@@ -44,6 +44,9 @@ urlpatterns = [
     path("financeiro/conciliacao/", conciliacao.tela, name="fin_conciliacao"),
     path("financeiro/conciliacao/importar/", conciliacao.importar_view, name="fin_conciliacao_importar"),
     path("financeiro/conciliacao/<int:pk>/conferir/", conciliacao.conferir, name="fin_conciliacao_conferir"),
+    path("financeiro/custos/", custos.operacional, name="custo_operacional"),
+    path("financeiro/custos/painel/", custos.painel, name="custo_painel"),
+    path("financeiro/custos/classificacao/", custos.classificacao, name="custo_classificacao"),
     path("financeiro/dda/", dda.tela, name="fin_dda"),
     path("financeiro/dda/importar/", dda.importar_view, name="fin_dda_importar"),
     path("financeiro/dda/<int:pk>/acao/", dda.acao, name="fin_dda_acao"),

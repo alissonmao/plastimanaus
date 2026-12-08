@@ -1,0 +1,10 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p class="sub">Categorias pagas nos últimos 12 meses. {% if sem %}<b>{{ sem }}</b> ainda com a classe sugerida pelo nome.{% else %}Todas conferidas.{% endif %} Para conta dividida (ex.: folha), deixe Fábrica e informe a % que é da produção.</p>
+<form method="post" class="card">{% csrf_token %}<div class="tabela"><table><tr><th>Categoria do Omie</th><th class="n">Títulos</th><th class="n">Pago em 12 meses</th><th>Classe</th><th>% da fábrica</th></tr>
+{% for l in linhas %}<tr><td>{{ l.categoria }}{% if not l.conferida %} <span class="st warn">sugerida</span>{% endif %}</td><td class="n">{{ l.n }}</td><td class="n">{{ l.valor|brl }}</td>
+<td><select name="c::{{ l.categoria }}" {% if not user.is_staff %}disabled{% endif %}>{% for k, v in classes %}<option value="{{ k }}" {% if k == l.classe %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
+<td><input name="p::{{ l.categoria }}" value="{{ l.pct|num:0 }}" size="4" {% if not user.is_staff %}disabled{% endif %}></td></tr>
+{% empty %}<tr><td colspan="5">Nenhuma conta paga nos últimos 12 meses.</td></tr>{% endfor %}</table></div>
+{% if user.is_staff %}<p><button class="btn">Salvar classificação</button></p>{% else %}<p class="helptext">Só administradores alteram a classificação.</p>{% endif %}</form>
+{% endblock %}

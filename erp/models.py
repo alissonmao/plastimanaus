@@ -651,3 +651,40 @@ class DdaNaoNosso(models.Model):
 
     class Meta:
         db_table = "dda_nao_nosso"
+
+
+# ===================================================================== Custo operacional
+CLASSES_CUSTO = [("fabrica", "Fábrica"), ("despesas", "Despesas da empresa"), ("materia_prima", "Matéria-prima e embalagem"),
+                 ("fora", "Fora do custo")]
+
+
+class CustoClasse(models.Model):
+    """Como cada categoria do Omie entra no custo operacional (conferido pelo financeiro uma vez)."""
+    categoria = models.CharField(max_length=200, unique=True)
+    classe = models.CharField(max_length=20, choices=CLASSES_CUSTO)
+    pct_fabrica = models.DecimalField("% da fábrica", max_digits=5, decimal_places=2, default=100,
+                                      help_text="Para conta dividida (ex.: folha): a parte que é da fábrica; o resto vai para despesas.")
+    atualizado_em = models.DateTimeField(auto_now=True)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        db_table = "custo_classes"
+        ordering = ["categoria"]
+
+
+class CustoConfig(models.Model):
+    """Parâmetros do custo operacional (uma linha só)."""
+    margem = models.DecimalField("margem alvo %", max_digits=5, decimal_places=2, default=20)
+    depreciacao = models.DecimalField("depreciação por mês (R$)", max_digits=14, decimal_places=2, default=0)
+    provisao = models.DecimalField("provisão de 13º e férias por mês (R$)", max_digits=14, decimal_places=2, default=0)
+    meses_media = models.PositiveSmallIntegerField("meses na média", default=3)
+    base_kg = models.CharField("kg de referência", max_length=20, default="extrusao",
+                               choices=[("extrusao", "Kg OK da extrusão"), ("todos", "Kg OK de todos os setores")])
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "custo_config"
+
+    @classmethod
+    def atual(cls):
+        return cls.objects.first() or cls.objects.create()

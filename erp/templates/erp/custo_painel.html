@@ -1,0 +1,12 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="kpis"><div class="kpi"><small>Custo por kg em uso</small><b>{{ em_uso.total_kg|brl }}</b><small>operacional {{ em_uso.op_kg|brl }} + matéria-prima {{ em_uso.mp_kg|brl }}</small></div>
+<div class="kpi"><small>Margem alvo</small><b>{{ cfg.margem|num:0 }}%</b></div></div>
+<div class="card"><h2>Mês a mês</h2><div class="tabela"><table><tr><th>Mês</th><th class="n">Kg produzidos</th><th class="n">Kg vendidos</th><th class="n">Receita</th><th class="n">Operacional por kg</th><th class="n">MP por kg</th><th class="n">Custo por kg</th><th class="n">Preço médio por kg</th><th class="n">Margem</th></tr>
+{% for m in meses %}<tr><td>{{ m.mes }}</td><td class="n">{{ m.kg|num:0 }}</td><td class="n">{{ m.vendido|num:0 }}</td><td class="n">{{ m.receita|brl }}</td><td class="n">{{ m.op_kg|brl }}</td><td class="n">{{ m.mp_kg|brl }}</td><td class="n">{{ m.custo_kg|brl }}</td><td class="n">{{ m.preco_kg|brl }}</td><td class="n {% if m.margem is not None and m.margem < 0 %}neg{% else %}ok{% endif %}">{{ m.margem|pct }}</td></tr>{% endfor %}</table></div>
+<p class="helptext">O mês corrente ainda está aberto: o custo por kg dele muda até o fim do mês.</p></div>
+<div class="card"><h2>Por produto (últimos 3 meses)</h2><div class="tabela"><table><tr><th>Produto</th><th class="n">Receita</th><th class="n">Kg</th><th class="n">Clientes</th><th class="n">Preço médio por kg</th><th class="n">Margem sobre o custo em uso</th><th class="n">Preço sugerido por kg</th></tr>
+{% for l in linhas %}<tr><td>{{ l.nome }}</td><td class="n">{{ l.receita|brl }}</td><td class="n">{{ l.kg|num:0 }}</td><td class="n">{{ l.clientes }}</td><td class="n">{{ l.preco_kg|brl }}</td><td class="n {% if l.margem is not None and l.margem < 0 %}neg{% endif %}">{{ l.margem|pct }}</td><td class="n">{{ l.sugerido|brl }}</td></tr>
+{% empty %}<tr><td colspan="7">Sem vendas com peso nos últimos 3 meses.</td></tr>{% endfor %}</table></div>
+<p class="helptext">Margem por produto usa o mesmo custo por kg para todos (média da fábrica). Produto mais trabalhoso (corte, impressão) tem custo real maior.</p></div>
+{% endblock %}
