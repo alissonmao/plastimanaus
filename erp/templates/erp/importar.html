@@ -1,7 +1,14 @@
-{% extends "erp/base.html" %}
+{% extends "erp/base.html" %}{% load fmt %}
 {% block conteudo %}
 <div class="card"><p>{{ modelo }}</p>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="file" name="arquivo" accept=".xlsx,.xlsm,.csv" required> <button class="btn">Importar</button>
 {% if voltar %}<a class="btn sec" href="{{ voltar }}">Voltar</a>{% endif %}</form></div>
+{% if analise %}<div class="card"><h2>Cruzamento planilha × Omie ({{ analise.de|date:"d/m/Y" }} a {{ analise.ate|date:"d/m/Y" }})</h2>
+<p class="helptext">Nos dias que o Omie já sincronizou, as telas usam o Omie; nos outros dias, a planilha. Nada é apagado de uma fonte pela outra.
+{% if analise.alertas %}<b class="neg">{{ analise.alertas }} mês(es) com diferença entre planilha e Omie — confira.</b>{% endif %}</p>
+<div class="tabela"><table><tr><th>Mês</th><th class="n">Planilha (itens)</th><th class="n">Planilha (R$)</th><th class="n">Omie (itens)</th><th class="n">Omie (R$)</th><th class="n">Diferença (R$)</th><th class="n">Da planilha valendo</th><th class="n">Da planilha guardados</th><th>Fonte nas telas</th></tr>
+{% for l in analise.linhas %}<tr><td>{{ l.mes }}</td><td class="n">{{ l.p_n }}</td><td class="n">{{ l.p_v|brl }}</td><td class="n">{{ l.o_n }}</td><td class="n">{{ l.o_v|brl }}</td>
+<td class="n {% if l.alerta %}neg{% endif %}">{% if l.dif is not None %}{{ l.dif|brl }}{% if l.alerta %} ⚠{% endif %}{% else %}—{% endif %}</td><td class="n">{{ l.usados }}</td><td class="n">{{ l.escondidos }}</td><td>{{ l.fonte }}</td></tr>{% endfor %}
+</table></div></div>{% endif %}
 {% if erros %}<div class="card"><h2>Linhas com problema ({{ erros|length }})</h2><ul>{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 {% endblock %}

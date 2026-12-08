@@ -20,7 +20,7 @@ from django.conf import settings
 from django.db import transaction
 
 from .calculos import codigo_produto, sem_acento
-from .models import FluxoCaixa, Venda
+from .models import Venda
 
 log = logging.getLogger(__name__)
 URL = "https://app.omie.com.br/api/v1/"
@@ -296,15 +296,16 @@ def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, regis
         if not rows and len(antes) > 20:  # proteção: resposta vazia do Omie não apaga o ERP nem gera "exclusões" falsas
             raise OmieErro(f"O Omie não devolveu lançamentos para {br(de)} a {br(ate)}, mas o ERP tem {len(antes)}. Nada foi alterado.")
         mudancas = auditoria.comparar(antes, rows, registro)
-        with transaction.atomic():
-            ap = substituir(FluxoCaixa, "data_emissao", de, ate, rows)
+        from . import fontes
+        ap = fontes.substituir_omie("fluxo", de, ate, rows)  # troca só o que veio do Omie; a planilha fica escondida nesses dias
         n = auditoria.gravar(mudancas) if antes else 0  # primeira leitura do período: só guarda a "foto"
         partes.append(f"Fluxo de caixa: {len(rows)} lançamentos ({ap} substituídos); auditoria: {n} mudança{'s' if n != 1 else ''}")
         saida(partes[-1])
     if vendas:
+        from . import fontes
         rows = buscar_vendas(de, ate)
-        # Recibos não existem como NF no Omie: os que vieram de planilha são mantidos
-        ap = substituir(Venda, "data", de, ate, rows, manter={"tipo_documento__icontains": "recibo"})
+        # Troca só o que veio do Omie; a planilha fica escondida nesses dias (recibos da planilha continuam valendo)
+        ap = fontes.substituir_omie("vendas", de, ate, rows)
         partes.append(f"Faturamento: {len(rows)} itens de NF ({ap} substituídos)")
         saida(partes[-1])
     return "; ".join(partes)

@@ -272,22 +272,27 @@ def vendas(request):
     if request.GET.get("exportar"):
         campos = [f.name for f in Venda._meta.fields if f.name not in ("id", "created_at")]
         return P.xlsx_response([{c: getattr(r, c) for c in campos} for r in rows], "vendas")
-    ctx = dict(titulo="Faturamento base Omie", n_itens=len(rows), dados=empacotar(rows, VENDA_COLS, VENDA_NUM))
+    n_omie = sum(1 for r in rows if r.origem == "omie")
+    ctx = dict(titulo="Faturamento base Omie", n_itens=len(rows), n_omie=n_omie, n_planilha=len(rows) - n_omie,
+               n_guardados=Venda.todos.filter(sobreposto=True).count(), dados=empacotar(rows, VENDA_COLS, VENDA_NUM))
     return render(request, "erp/vendas.html", ctx)
 
 
-def _importar_substituindo(request, modelo, campo_data, leitor, titulo, modelo_txt, voltar):
-    """Substitui todos os registros no intervalo de datas coberto pela planilha (como no Lovable)."""
+def _importar_substituindo(request, tipo, leitor, titulo, modelo_txt, voltar):
+    """Importa a planilha cruzando com o Omie (erp/fontes.py) e mostra a análise do cruzamento."""
+    from . import fontes
     ctx = dict(titulo=titulo, modelo=modelo_txt, voltar=voltar)
     if request.method == "POST" and request.FILES.get("arquivo"):
         rows, erros = leitor(request.FILES["arquivo"])
         if rows:
-            datas = sorted(r[campo_data] for r in rows)
-            with transaction.atomic():
-                apagados, _ = modelo.objects.filter(**{f"{campo_data}__range": (datas[0], datas[-1])}).delete()
-                modelo.objects.bulk_create([modelo(**r) for r in rows], batch_size=500)
-            messages.success(request, f"{len(rows)} registros importados de {datas[0]:%d/%m/%Y} a {datas[-1]:%d/%m/%Y} "
-                                      f"({apagados} anteriores do mesmo período substituídos).")
+            a = fontes.importar_planilha(tipo, rows)
+            msg = (f"{a['importados']} registros da planilha importados de {a['de']:%d/%m/%Y} a {a['ate']:%d/%m/%Y} "
+                   f"({a['apagados']} da planilha anterior substituídos). ")
+            if a["escondidos"]:
+                msg += f"{a['escondidos']} ficaram guardados sem aparecer, porque o Omie já cobre esses dias. "
+            msg += f"{a['usados']} estão valendo nas telas."
+            messages.success(request, msg)
+            ctx["analise"] = a
         else:
             messages.error(request, "Nenhuma linha válida encontrada.")
         ctx["erros"] = erros
@@ -295,9 +300,10 @@ def _importar_substituindo(request, modelo, campo_data, leitor, titulo, modelo_t
 
 
 def vendas_importar(request):
-    return _importar_substituindo(request, Venda, "data", P.ler_vendas, "Importar faturamento Omie",
+    return _importar_substituindo(request, "vendas", P.ler_vendas, "Importar faturamento Omie",
                                   'Planilha com a aba "Base de Dados" (Data, Cliente, Produto, Linha, Quantidade, Valor unitário, Total, Kg…). '
-                                  "Os registros existentes no mesmo período são substituídos.", reverse("vendas"))
+                                  "Substitui só a planilha importada antes no mesmo período. Nos dias que o Omie já sincronizou, "
+                                  "valem os dados do Omie (os recibos da planilha sempre entram).", reverse("vendas"))
 
 
 # ===================================================================== Vendas Plasti
@@ -578,10 +584,11 @@ def fluxo_caixa(request):
 
 
 def fluxo_importar(request):
-    return _importar_substituindo(request, FluxoCaixa, "data_emissao", P.ler_fluxo, "Importar entradas e saídas Omie",
+    return _importar_substituindo(request, "fluxo", P.ler_fluxo, "Importar entradas e saídas Omie",
                                   "Exportação de contas a pagar/receber do Omie com Fornecedor/Cliente, Categoria, Data emissão, "
                                   "Data pagamento, Grupo, Situação, Tipo, Valor conta, Valor pago, Conta corrente. "
-                                  "Os lançamentos com emissão no mesmo período são substituídos.", reverse("fluxo_caixa"))
+                                  "Substitui só a planilha importada antes no mesmo período. Nos dias que o Omie já sincronizou, "
+                                  "valem os dados do Omie.", reverse("fluxo_caixa"))
 
 
 # ===================================================================== Cadastros genéricos

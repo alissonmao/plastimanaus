@@ -3,7 +3,7 @@
 {% block main_classe %}lv{% endblock %}
 {% block titulo_pagina %}<div class="lv-cab"><div>
   <h1>{{ titulo }}<form method="post" action="{% url 'favorito_alternar' %}" class="fav">{% csrf_token %}<input type="hidden" name="url" value="{{ request.path }}"><input type="hidden" name="titulo" value="{{ titulo }}"><button title="{% if favorito_atual %}Tirar da Rotina{% else %}Colocar na Rotina{% endif %}" class="{% if favorito_atual %}on{% endif %}">{% if favorito_atual %}★{% else %}☆{% endif %}</button></form></h1>
-  <p>Fonte: aba Base de Dados da planilha de vendas · {{ n_itens|num:0 }} itens</p></div>
+  <p>Fonte: Omie (notas fiscais) {{ n_omie|num:0 }} itens + planilha {{ n_planilha|num:0 }} itens · nos dias que o Omie já sincronizou vale o Omie{% if n_guardados %} ({{ n_guardados|num:0 }} itens da planilha guardados sem aparecer){% endif %}</p></div>
   <div class="lv-acoes"><a class="lv-btn lg" href="{% url 'vendas_importar' %}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg> Importar planilha</a></div></div>{% endblock %}
 {% block conteudo %}<div id="app" class="lv-stack"></div>{{ dados|json_script:"dados-vendas" }}{% endblock %}
 {% block scripts %}<script src="{% static 'js/lv.js' %}"></script><script src="{% static 'js/vendas_lv.js' %}"></script>{% endblock %}

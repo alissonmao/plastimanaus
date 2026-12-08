@@ -14,6 +14,15 @@ PROCESSOS = [(PROCESSO_EXTRUSAO, "Extrusão"), (PROCESSO_CORTE, "Corte")]
 PRODUTO_BOBINA = "Bobina"
 
 
+class Visiveis(models.Manager):
+    """Esconde os registros de planilha substituídos pelo Omie (ver erp/fontes.py)."""
+    def get_queryset(self):
+        return super().get_queryset().filter(sobreposto=False)
+
+
+ORIGENS = [("omie", "Omie"), ("planilha", "Planilha")]
+
+
 class Base(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField("criado em", auto_now_add=True)
@@ -208,6 +217,11 @@ class Venda(Base):
     vendedor = models.CharField(max_length=200, blank=True, null=True, db_index=True)
     cnpj_cpf = models.CharField(max_length=30, blank=True, null=True)
     unidade = models.CharField(max_length=20, blank=True, null=True)
+    origem = models.CharField(max_length=10, choices=ORIGENS, default="planilha", db_index=True)
+    sobreposto = models.BooleanField("substituído pelo Omie", default=False, db_index=True)
+
+    objects = Visiveis()
+    todos = models.Manager()
 
     class Meta:
         db_table = "vendas"
@@ -271,6 +285,11 @@ class FluxoCaixa(Base):
     omie_codigo = models.BigIntegerField("código Omie", null=True, blank=True, db_index=True)
     observacao = models.TextField("observação", blank=True, null=True)
     vendedor = models.CharField(max_length=200, blank=True, null=True, db_index=True)
+    origem = models.CharField(max_length=10, choices=ORIGENS, default="planilha", db_index=True)
+    sobreposto = models.BooleanField("substituído pelo Omie", default=False, db_index=True)
+
+    objects = Visiveis()
+    todos = models.Manager()
 
     class Meta:
         db_table = "fluxo_caixa"
@@ -309,6 +328,18 @@ class SincronizacaoOmie(models.Model):
         ordering = ["-inicio"]
         verbose_name = "sincronização Omie"
         verbose_name_plural = "sincronizações Omie"
+
+
+class CoberturaOmie(models.Model):
+    """Períodos que o Omie já sincronizou com sucesso, por tipo: nesses dias o Omie vale mais que a planilha."""
+    tipo = models.CharField(max_length=10, choices=[("vendas", "Faturamento"), ("fluxo", "Entradas e saídas")], db_index=True)
+    de = models.DateField()
+    ate = models.DateField()
+    em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "cobertura_omie"
+        ordering = ["-em"]
 
 
 class AuditoriaOmie(models.Model):
