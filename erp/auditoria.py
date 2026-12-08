@@ -161,8 +161,9 @@ def tela(request):
     g = request.GET
     qs = AuditoriaOmie.objects.all()
     hoje = date.today()
-    de = g.get("de") or (hoje - timedelta(days=30)).isoformat()
-    ate = g.get("ate") or hoje.isoformat()
+    from .views import mes_atual
+    de = g.get("de") or mes_atual(hoje)[0].isoformat()
+    ate = g.get("ate") or mes_atual(hoje)[1].isoformat()
     qs = qs.filter(detectado_em__date__gte=de, detectado_em__date__lte=ate)
     for k in ("tipo", "campo", "natureza", "usuario_omie"):
         if g.get(k):

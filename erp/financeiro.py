@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from . import calculos as C
 from . import planilhas as P
 from .models import FluxoCaixa, Venda
-from .views import GRANULARIDADES, _data, js, lista_get
+from .views import GRANULARIDADES, _data, js, lista_get, mes_atual
 
 Z = Decimal(0)
 FAIXAS_VENCIDO = [(1, 30, "1–30 dias"), (31, 60, "31–60 dias"), (61, 90, "61–90 dias"), (91, 10**6, "Mais de 90 dias")]
@@ -231,8 +231,8 @@ def fluxo_projetado(request):
         g = "semana"
     abrir = request.GET.get("abrir", "")
     det = []  # lançamentos do período clicado: (tipo, título, valor, observação)
-    de = _data(request.GET.get("de"), hoje.replace(day=1) - timedelta(days=60))
-    ate = _data(request.GET.get("ate"), hoje + timedelta(days=90))
+    de = _data(request.GET.get("de"), mes_atual()[0])
+    ate = _data(request.GET.get("ate"), mes_atual()[1])
     contas_sel = lista_get(request, "conta")
     qs = _base()
     if contas_sel:
@@ -349,9 +349,8 @@ def dre(request):
 
 # ===================================================================== Extrato por conta corrente
 def extrato(request):
-    hoje = date.today()
-    de = _data(request.GET.get("de"), hoje.replace(day=1))
-    ate = _data(request.GET.get("ate"), hoje)
+    de = _data(request.GET.get("de"), mes_atual()[0])
+    ate = _data(request.GET.get("ate"), mes_atual()[1])
     conta = request.GET.get("conta", "")
     base = _base().exclude(data_pagamento=None).exclude(valor_pago=0)
     contas = sorted(set(base.exclude(conta_corrente=None).values_list("conta_corrente", flat=True)))

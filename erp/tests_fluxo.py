@@ -77,12 +77,14 @@ class TelaTest(TestCase):
                    "?tipo=gastos&q=alug&ord=valor_conta&asc=1", "?cat=Salário&lcat=Venda&p=9"]:
             r = self.client.get("/fluxo-caixa/" + qs)
             self.assertEqual(r.status_code, 200, qs)
-        r = self.client.get("/fluxo-caixa/?tipo=gastos")
+        r = self.client.get("/fluxo-caixa/?tipo=gastos&at=todos")
         self.assertContains(r, "Lançamentos — Gastos · 2")
+        r = self.client.get("/fluxo-caixa/")  # sem filtro abre no mês atual
+        self.assertContains(r, f'value="m:{date.today():%Y-%m}" selected')
 
     def test_baixar(self):
         r = self.client.get("/fluxo-caixa/?baixar=xlsx")
         self.assertIn("spreadsheetml", r["Content-Type"])
-        r = self.client.get("/fluxo-caixa/?baixar=pdf&tipo=entradas")
+        r = self.client.get("/fluxo-caixa/?baixar=pdf&tipo=entradas&at=todos")
         self.assertContains(r, "Salvar como PDF")
         self.assertContains(r, "3 lançamentos")

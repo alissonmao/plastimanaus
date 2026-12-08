@@ -10,7 +10,7 @@ from django.utils import timezone
 from . import calculos as C
 from . import planilhas as P
 from .models import EstoqueOmie, MovEstoqueOmie, PedidoItemOmie, ProdutoOmie
-from .views import _data
+from .views import _data, mes_atual
 
 Z = Decimal(0)
 DIAS_VENDA = 90          # janela para a média de saídas por venda
@@ -121,8 +121,8 @@ def posicao(request):
 # ===================================================================== Movimentações
 def movimentos(request):
     hoje = timezone.localdate()
-    de = _data(request.GET.get("de"), hoje - timedelta(days=30))
-    ate = _data(request.GET.get("ate"), hoje)
+    de = _data(request.GET.get("de"), mes_atual(hoje)[0])
+    ate = _data(request.GET.get("ate"), mes_atual(hoje)[1])
     local, origem, tipo, q = (request.GET.get(k, "") for k in ("local", "origem", "tipo", "q"))
     base = MovEstoqueOmie.objects.filter(data__range=(de, ate))
     if local:

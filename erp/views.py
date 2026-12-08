@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from django import forms
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Max, Min
+from django.db.models import Max
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -27,12 +27,16 @@ def _data(s, padrao):
         return padrao
 
 
+def mes_atual(hoje=None):
+    """Padrão de todas as telas e relatórios: do dia 1 ao último dia do mês atual."""
+    hoje = hoje or date.today()
+    ini = hoje.replace(day=1)
+    return ini, (ini.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+
 def periodo(request, modelo, campo, padrao_dias=None):
-    """Lê ?de=&ate=; sem filtro usa o intervalo dos dados (ou os últimos N dias)."""
-    agg = modelo.objects.aggregate(mn=Min(campo), mx=Max(campo))
-    hoje = date.today()
-    fim_padrao = agg["mx"] or hoje
-    ini_padrao = (fim_padrao - timedelta(days=padrao_dias)) if padrao_dias else (agg["mn"] or hoje.replace(day=1))
+    """Lê ?de=&ate=; sem filtro abre no mês atual."""
+    ini_padrao, fim_padrao = mes_atual()
     de = _data(request.GET.get("de"), ini_padrao)
     ate = _data(request.GET.get("ate"), fim_padrao)
     if de > ate:
@@ -91,8 +95,7 @@ AP_NUM = {"ok", "apara", "alca", "borra", "perdas", "total", "qtd_milheiro", "ca
 
 def dashboard(request):
     """Chão de Fábrica - Produção: igual ao Lovable. O período vem da URL; os outros filtros e os gráficos rodam no navegador."""
-    hoje = date.today()
-    de, ate = _data(request.GET.get("de"), hoje - timedelta(days=6)), _data(request.GET.get("ate"), hoje)
+    de, ate = _data(request.GET.get("de"), mes_atual()[0]), _data(request.GET.get("ate"), mes_atual()[1])
     if de > ate:
         de, ate = ate, de
     qs = (Apontamento.objects.filter(data__range=(de, ate)).order_by("data", "created_at")
@@ -300,10 +303,8 @@ def vendas_importar(request):
 
 # ===================================================================== Vendas Plasti
 def vendas_plasti(request):
-    agg = VendaPlasti.objects.aggregate(mx=Max("data_pedido"))
-    ref = agg["mx"] or date.today()
-    de = _data(request.GET.get("de"), ref.replace(day=1))
-    ate = _data(request.GET.get("ate"), ref)
+    de = _data(request.GET.get("de"), mes_atual()[0])
+    ate = _data(request.GET.get("ate"), mes_atual()[1])
     vend_sel = lista_get(request, "vendedor")
     pagamento = request.GET.get("pagamento", "")
     qs = VendaPlasti.objects.filter(data_pedido__range=(de, ate))
@@ -397,8 +398,9 @@ def _periodo_fluxo(request, meses):
         de, ate = ate, de
     if de and de < C.DATA_MINIMA_FLUXO:
         de = C.DATA_MINIMA_FLUXO
-    if not (de or ate):
-        return None, None, "todos"
+    if not (de or ate):  # sem filtro: mês atual
+        m = date.today().strftime("%Y-%m")
+        return (*_limites_mes(m), f"m:{m}")
     return de, ate, _atalho_das_datas(de, ate, meses)
 
 
@@ -426,7 +428,7 @@ def _rotulo_status(sel, opcoes, compacto):
 def fluxo_caixa(request):
     from . import fluxo_visao as V
     todos = [r for r in FluxoCaixa.objects.all() if C.data_ref(r) >= C.DATA_MINIMA_FLUXO]
-    meses = sorted({C.data_ref(r).strftime("%Y-%m") for r in todos})
+    meses = sorted({C.data_ref(r).strftime("%Y-%m") for r in todos} | {date.today().strftime("%Y-%m")})  # mês atual sempre na lista
     de, ate, atalho = _periodo_fluxo(request, meses)
     grupos_sel, contas_sel, status_sel = lista_get(request, "grupo"), lista_get(request, "conta"), lista_get(request, "st")
     todas_sit = sorted({r.situacao for r in todos}, key=C.sem_acento)

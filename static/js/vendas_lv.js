@@ -94,7 +94,10 @@
 
   // ---------- estado e filtros
   const ultima = TODAS.length ? TODAS[TODAS.length - 1].data : new Date().toISOString().slice(0, 10);
-  const st = { de: `${ultima.slice(0, 4)}-01-01`, ate: ultima, linhas: [], grupos: [], cores: [], vend: [], cid: [], uf: [], doc: "", cli: "", prod: "", g: "mes",
+  // Abre sempre no mês atual (do dia 1 ao último dia do mês)
+  const _h = new Date(), _p = n => String(n).padStart(2, "0");
+  const MES_INI = `${_h.getFullYear()}-${_p(_h.getMonth() + 1)}-01`, MES_FIM = `${_h.getFullYear()}-${_p(_h.getMonth() + 1)}-${_p(new Date(_h.getFullYear(), _h.getMonth() + 1, 0).getDate())}`;
+  const st = { de: MES_INI, ate: MES_FIM, linhas: [], grupos: [], cores: [], vend: [], cid: [], uf: [], doc: "", cli: "", prod: "", g: "mes",
     mesesSel: null, prodSel: null, prodMexeu: false, cliEvo: [], vendSel: null };
   const ordemLinhas = Object.keys(COR_LINHA);
   const opLinhas = [...new Set(TODAS.map(e => e.linha))].sort((a, b) => { const i = x => { const k = ordemLinhas.indexOf(x); return k < 0 ? ordemLinhas.length : k; }; return i(a) - i(b) || a.localeCompare(b, "pt-BR"); });
