@@ -227,6 +227,10 @@ def atrasados(request):
 def fluxo_projetado(request):
     hoje = date.today()
     g = request.GET.get("g", "semana")
+    if g not in dict(GRANULARIDADES):
+        g = "semana"
+    abrir = request.GET.get("abrir", "")
+    det = []  # lançamentos do período clicado: (tipo, título, valor, observação)
     de = _data(request.GET.get("de"), hoje.replace(day=1) - timedelta(days=60))
     ate = _data(request.GET.get("ate"), hoje + timedelta(days=90))
     contas_sel = lista_get(request, "conta")
@@ -236,7 +240,10 @@ def fluxo_projetado(request):
     per = defaultdict(lambda: dict(ent=Z, sai=Z, ent_prev=Z, sai_prev=Z, atraso_rec=Z, atraso_pag=Z))
     for r in qs:
         if r.data_pagamento and de <= r.data_pagamento <= ate and r.valor_pago:
-            e = per[C.chave_periodo(r.data_pagamento, g)]
+            k = C.chave_periodo(r.data_pagamento, g)
+            e = per[k]
+            if k == abrir:
+                det.append(("Entrada realizada" if r.valor_pago > 0 else "Saída realizada", r, abs(r.valor_pago), f"pago em {r.data_pagamento:%d/%m/%Y}"))
             if r.valor_pago > 0:
                 e["ent"] += r.valor_pago
             else:
@@ -245,11 +252,17 @@ def fluxo_projetado(request):
         if aberto > 0:
             v = r.vencimento
             if v < hoje:  # atrasado: entra como previsto no período atual
-                e = per[C.chave_periodo(hoje, g)]
+                k = C.chave_periodo(hoje, g)
+                e = per[k]
                 e["atraso_rec" if r.receber else "atraso_pag"] += aberto
+                if k == abrir:
+                    det.append(("A receber (atrasado)" if r.receber else "A pagar (atrasado)", r, aberto, f"venceu em {v:%d/%m/%Y}"))
             elif v <= ate:
-                e = per[C.chave_periodo(v, g)]
+                k = C.chave_periodo(v, g)
+                e = per[k]
                 e["ent_prev" if r.receber else "sai_prev"] += aberto
+                if k == abrir:
+                    det.append(("A receber" if r.receber else "A pagar", r, aberto, f"vence em {v:%d/%m/%Y}"))
     chaves = sorted(per)
     acc = Z
     linhas = []
@@ -259,10 +272,26 @@ def fluxo_projetado(request):
         acc += saldo
         linhas.append(dict(chave=c, label=C.rotulo_periodo(c, g), saldo=saldo, acumulado=acc, **e))
     tot = {k: sum((l[k] for l in linhas), Z) for k in ["ent", "sai", "ent_prev", "sai_prev", "atraso_rec", "atraso_pag"]}
+    # Detalhe do período clicado, agrupado por tipo
+    ORDEM_DET = ["Entrada realizada", "A receber", "A receber (atrasado)", "Saída realizada", "A pagar", "A pagar (atrasado)"]
+    grupos = []
+    for tipo in ORDEM_DET:
+        itens = sorted((d for d in det if d[0] == tipo), key=lambda d: -d[2])
+        if itens:
+            grupos.append(dict(tipo=tipo, entrada=tipo.startswith(("Entrada", "A receber")), itens=itens, total=sum((d[2] for d in itens), Z)))
+    filtros_qs = request.GET.copy()
+    for c in ("abrir", "g"):
+        filtros_qs.pop(c, None)
     return render(request, "erp/fin_fluxo.html", dict(
+        abrir=abrir, abrir_label=C.rotulo_periodo(abrir, g) if abrir and abrir in per else "", det_grupos=grupos,
+        det_ent=sum((x["total"] for x in grupos if x["entrada"]), Z), det_sai=sum((x["total"] for x in grupos if not x["entrada"]), Z),
+        det_saldo=sum((x["total"] if x["entrada"] else -x["total"] for x in grupos), Z),
+        visoes=[("dia", "Diário"), ("semana", "Semanal"), ("mes", "Mensal")],
+        base_url=js("?g=" + g + ("&" + filtros_qs.urlencode() if filtros_qs else "") + "&abrir="),
+        filtros_qs=filtros_qs.urlencode(),
         titulo="Fluxo de caixa projetado", linhas=linhas, tot=tot, g=g, granularidades=GRANULARIDADES, de=de, ate=ate,
         contas_sel=contas_sel, op_contas=sorted(set(_base().exclude(conta_corrente=None).values_list("conta_corrente", flat=True))),
-        graf=js(dict(labels=[l["label"] for l in linhas],
+        graf=js(dict(labels=[l["label"] for l in linhas], chaves=[l["chave"] for l in linhas],
                      ent=[float(l["ent"]) for l in linhas], sai=[float(-l["sai"]) for l in linhas],
                      ent_prev=[float(l["ent_prev"]) for l in linhas], sai_prev=[float(-l["sai_prev"]) for l in linhas],
                      acumulado=[float(l["acumulado"]) for l in linhas]))))

@@ -221,3 +221,4 @@ td.cli.est{max-width:200px}
 
 a.kpi-link{color:inherit;text-decoration:none;cursor:pointer;transition:border-color .15s,box-shadow .15s}a.kpi-link:hover{border-color:var(--primary);box-shadow:0 2px 8px rgba(120,95,20,.12)}a.kpi-link.on{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
 .mut{color:var(--muted)}
+tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:rgba(150,120,40,.06)}tr.clicavel.sel td{background:rgba(150,120,40,.14);font-weight:600}
