@@ -6,7 +6,6 @@ from datetime import date, timedelta
 from django import forms
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Max
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
