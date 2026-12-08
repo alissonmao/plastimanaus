@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, render
 
 from . import calculos as C
 from . import planilhas as P
-from .models import FluxoCaixa
+from .models import FluxoCaixa, Venda
 from .views import GRANULARIDADES, _data, js, lista_get
 
 Z = Decimal(0)
@@ -40,6 +40,41 @@ def _status(r, hoje):
     return "avencer"
 
 
+def _so_digitos(s):
+    return "".join(ch for ch in (s or "") if ch.isdigit())
+
+
+def _nf(s):
+    return _so_digitos(s).lstrip("0")
+
+
+def preencher_vendedor(rows):
+    """r.vend = vendedor do título; sem ele, o da venda (mesma nota fiscal) ou o da última venda para o cliente.
+    r.vend_origem diz de onde veio, para a tela mostrar quando é deduzido."""
+    falta = [r for r in rows if not r.vendedor]
+    for r in rows:
+        r.vend, r.vend_origem = r.vendedor or "", "" if r.vendedor else None
+    if not falta:
+        return rows
+    por_nf, por_doc, por_nome = {}, {}, {}
+    for nf, doc, cli, v in Venda.objects.exclude(vendedor=None).exclude(vendedor="").order_by("data").values_list("nota_fiscal", "cnpj_cpf", "cliente", "vendedor"):
+        if nf:
+            por_nf[_nf(nf)] = v
+        if doc:
+            por_doc[_so_digitos(doc)] = v
+        por_nome[(cli or "").strip().upper()] = v
+    for r in falta:
+        v = por_nf.get(_nf(r.numero_documento)) if r.numero_documento else None
+        if v:
+            r.vend, r.vend_origem = v, "da nota fiscal"
+            continue
+        v = por_doc.get(_so_digitos(r.cnpj_cpf)) if r.cnpj_cpf else None
+        v = v or por_nome.get((r.fornecedor or "").strip().upper())
+        if v:
+            r.vend, r.vend_origem = v, "da última venda para o cliente"
+    return rows
+
+
 # ===================================================================== Contas a receber / pagar
 def contas(request, natureza):
     receber = natureza == "receber"
@@ -64,6 +99,11 @@ def contas(request, natureza):
     filtro = {"aberto": lambda r: r.st != "quitado", "atrasado": lambda r: r.st == "atrasado", "hoje": lambda r: r.st == "hoje",
               "avencer": lambda r: r.st == "avencer", "quitado": lambda r: r.st == "quitado", "todos": lambda r: True}[situacao]
     rows = sorted((r for r in todos if filtro(r)), key=lambda r: (r.vencimento, r.fornecedor))
+    if receber:
+        preencher_vendedor(todos)
+        vend_sel = lista_get(request, "vendedor")
+        if vend_sel:
+            rows = [r for r in rows if r.vend in vend_sel]
     # Clique nos cards: "7"/"30" = a vencer nos próximos N dias; "mes" = pago/recebido no mês
     janela = request.GET.get("janela", "")
     mes_ini = hoje.replace(day=1)
@@ -74,10 +114,13 @@ def contas(request, natureza):
         rows = sorted((r for r in todos if r.data_pagamento and r.data_pagamento >= mes_ini), key=lambda r: (r.data_pagamento, r.fornecedor), reverse=True)
     else:
         janela = ""
+    if receber and vend_sel:
+        rows = [r for r in rows if r.vend in vend_sel]
     if request.GET.get("exportar"):
         return P.xlsx_response([{
             "Vencimento": r.vencimento, "Emissão": r.data_emissao, "Pagamento": r.data_pagamento,
             "Cliente/Fornecedor": r.fornecedor, "CNPJ/CPF": r.cnpj_cpf, "Documento": r.numero_documento, "Parcela": r.parcela,
+            **({"Vendedor": r.vend} if receber else {}),
             "Categoria": r.categoria, "Grupo": r.grupo, "Conta": r.conta_corrente, "Situação": r.situacao,
             "Valor": abs(r.valor_conta), "Pago": abs(r.valor_pago), "Em aberto": r.saldo_aberto} for r in rows],
             "contas-a-receber" if receber else "contas-a-pagar")
@@ -123,7 +166,7 @@ def contas(request, natureza):
     filtros_qs = request.GET.copy()
     for c in ("situacao", "janela", "exportar"):
         filtros_qs.pop(c, None)
-    ctx = dict(janela=janela, filtros_qs=filtros_qs.urlencode(), titulo="Contas a receber" if receber else "Contas a pagar", receber=receber, k=k, rows=rows[:500],
+    ctx = dict(vend_sel=lista_get(request, "vendedor") if receber else [], op_vendedores=sorted({r.vend for r in todos if r.vend}) if receber else [], janela=janela, filtros_qs=filtros_qs.urlencode(), titulo="Contas a receber" if receber else "Contas a pagar", receber=receber, k=k, rows=rows[:500],
                truncado=len(rows) > 500, situacao=situacao, q=busca, de=venc_de, ate=venc_ate, cats=cats, contas_sel=contas_sel,
                op_categorias=sorted({r.categoria for r in todos}), op_contas=sorted({r.conta_corrente for r in todos if r.conta_corrente}),
                aging=aging, top=top, hoje=hoje,
@@ -144,7 +187,9 @@ def pagar(request):
 def titulo(request, pk):
     r = get_object_or_404(FluxoCaixa, pk=pk)
     r.st = _status(r, date.today())
-    outros = FluxoCaixa.objects.filter(fornecedor=r.fornecedor).exclude(pk=r.pk).order_by("-data_emissao")[:30]
+    outros = list(FluxoCaixa.objects.filter(fornecedor=r.fornecedor).exclude(pk=r.pk).order_by("-data_emissao")[:30])
+    if r.receber:
+        preencher_vendedor([r, *outros])
     return render(request, "erp/fin_titulo.html", dict(titulo="Título", r=r, outros=outros))
 
 

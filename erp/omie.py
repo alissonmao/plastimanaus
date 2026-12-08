@@ -173,6 +173,7 @@ def situacao(status: str, natureza: str, boleto: bool) -> str | None:
 
 def buscar_fluxo(de: date, ate: date) -> list[dict]:
     cats, clis, contas, deps = mapa_categorias(), mapa_clientes(), mapa_contas(), mapa_departamentos()
+    vends = mapa_vendedores()
     excluir = {sem_acento(c) for c in settings.OMIE_EXCLUIR_CONTAS}
     rows = []
     for mov in paginar("financas/mf/", "ListarMovimentos", "movimentos",
@@ -208,6 +209,8 @@ def buscar_fluxo(de: date, ate: date) -> list[dict]:
             numero_documento=(d.get("cNumDocFiscal") or d.get("cNumTitulo") or "").strip() or None,
             parcela=(d.get("cNumParcela") or "").strip() or None, omie_codigo=d.get("nCodTitulo"),
             observacao=(d.get("observacao") or "").strip() or None,
+            # Vendedor do título; se o título não tiver, o vendedor do cadastro do cliente
+            vendedor=(vends.get(d.get("nCodVendedor")) or vends.get((cli.get("recomendacoes") or {}).get("codigo_vendedor")) or None) if nat == "R" else None,
         ))
     return rows
 

@@ -270,6 +270,7 @@ class FluxoCaixa(Base):
     parcela = models.CharField(max_length=20, blank=True, null=True)
     omie_codigo = models.BigIntegerField("código Omie", null=True, blank=True, db_index=True)
     observacao = models.TextField("observação", blank=True, null=True)
+    vendedor = models.CharField(max_length=200, blank=True, null=True, db_index=True)
 
     class Meta:
         db_table = "fluxo_caixa"

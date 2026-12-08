@@ -4,6 +4,7 @@
 <div class="grid g2"><div class="card"><h2>{% if r.receber %}Conta a receber{% else %}Conta a pagar{% endif %}</h2><table>
 <tr><th>{% if r.receber %}Cliente{% else %}Fornecedor{% endif %}</th><td>{{ r.fornecedor }}</td></tr>
 <tr><th>CNPJ/CPF</th><td>{{ r.cnpj_cpf|default:"" }}</td></tr>
+{% if r.receber %}<tr><th>Vendedor</th><td>{{ r.vend|default:"—" }}{% if r.vend_origem %} <small class="mut">(deduzido {{ r.vend_origem }})</small>{% endif %}</td></tr>{% endif %}
 <tr><th>Documento / parcela</th><td>{{ r.numero_documento|default:"" }} {{ r.parcela|default:"" }}</td></tr>
 <tr><th>Categoria</th><td>{{ r.categoria }} <small>({{ r.grupo }})</small></td></tr>
 <tr><th>Departamento</th><td>{{ r.departamento|default:"" }}</td></tr>
@@ -19,6 +20,6 @@
 <tr><th>Observação</th><td style="white-space:normal">{{ r.observacao|default:"" }}</td></tr>
 {% if r.omie_codigo %}<tr><th>Código Omie</th><td>{{ r.omie_codigo }}</td></tr>{% endif %}
 </table></div>
-<div class="card"><h2>Outros títulos de {{ r.fornecedor|truncatechars:40 }}</h2><div class="tabela"><table><tr><th>Emissão</th><th>Vencimento</th><th>Situação</th><th class="n">Valor</th></tr>
-{% for o in outros %}<tr><td><a href="{% url 'fin_titulo' o.pk %}">{{ o.data_emissao|date:"d/m/Y" }}</a></td><td>{{ o.vencimento|date:"d/m/Y" }}</td><td>{{ o.situacao }}</td><td class="n">{{ o.valor_conta|brl }}</td></tr>{% endfor %}</table></div></div></div>
+<div class="card"><h2>Outros títulos de {{ r.fornecedor|truncatechars:40 }}</h2><div class="tabela"><table><tr><th>Emissão</th><th>Vencimento</th>{% if r.receber %}<th>Vendedor</th>{% endif %}<th>Situação</th><th class="n">Valor</th></tr>
+{% for o in outros %}<tr><td><a href="{% url 'fin_titulo' o.pk %}">{{ o.data_emissao|date:"d/m/Y" }}</a></td><td>{{ o.vencimento|date:"d/m/Y" }}</td>{% if r.receber %}<td>{{ o.vend|default:"" }}{% if o.vend_origem %}*{% endif %}</td>{% endif %}<td>{{ o.situacao }}</td><td class="n">{{ o.valor_conta|brl }}</td></tr>{% endfor %}</table></div></div></div>
 {% endblock %}
