@@ -1,6 +1,6 @@
 {% extends "erp/base.html" %}
 {% block conteudo %}
-{% if not configurado %}<div class="msg error">As chaves da API do Omie ainda não estão no servidor (OMIE_APP_KEY e OMIE_APP_SECRET no arquivo .env).</div>{% endif %}
+{% if not configurado %}<div class="msg error">As chaves do Omie ainda não foram cadastradas. {% if user.is_staff %}<a href="{% url 'sec_integracoes' %}">Cadastrar em Sistema → Integrações (chaves)</a>{% else %}Peça a um administrador para cadastrar em Sistema → Integrações (chaves).{% endif %}</div>{% endif %}
 <div class="card"><h2>Sincronizar agora</h2>
 <p>Busca no Omie os <b>lançamentos de contas a pagar e a receber</b> (Entradas e Saídas) e os <b>itens das notas fiscais de saída</b> (Faturamento)
 do período e substitui o que existe no ERP nesse intervalo. Recibos importados por planilha são mantidos.

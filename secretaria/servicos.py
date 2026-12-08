@@ -21,6 +21,15 @@ class ErroServico(Exception):
 # ---------------------------------------------------------------- testes
 def testar(nome):
     try:
+        if nome in ("OMIE_APP_KEY", "OMIE_APP_SECRET"):
+            from erp import omie
+            key, secret = omie.chaves()
+            if not (key and secret):
+                return False, "Cadastre as duas: App Key e App Secret do Omie."
+            r = omie.chamar("geral/empresas/", "ListarEmpresas", {"pagina": 1, "registros_por_pagina": 5}, tentativas=1)
+            e = (r.get("empresas_cadastro") or [{}])[0]
+            return True, (f"Omie respondeu: {e.get('razao_social') or e.get('nome_fantasia') or 'empresa'} · CNPJ {e.get('cnpj', '')}"
+                          f" · IE {e.get('inscricao_estadual', '')}.")
         if nome == "ANTHROPIC_API_KEY":
             import anthropic
             k = config.obter(nome)

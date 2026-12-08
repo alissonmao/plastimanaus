@@ -33,12 +33,19 @@ class OmieErro(Exception):
     pass
 
 
+def chaves() -> tuple[str, str]:
+    """Chaves cadastradas em Sistema → Integrações (chaves); se não houver, as do .env do servidor."""
+    from secretaria import config
+    return config.obter("OMIE_APP_KEY"), config.obter("OMIE_APP_SECRET")
+
+
 def configurado() -> bool:
-    return bool(settings.OMIE_APP_KEY and settings.OMIE_APP_SECRET)
+    return all(chaves())
 
 
 def chamar(endpoint: str, call: str, param: dict, tentativas: int = 4) -> dict:
-    corpo = {"call": call, "app_key": settings.OMIE_APP_KEY, "app_secret": settings.OMIE_APP_SECRET, "param": [param]}
+    key, secret = chaves()
+    corpo = {"call": call, "app_key": key, "app_secret": secret, "param": [param]}
     for t in range(tentativas):
         r = requests.post(URL + endpoint, json=corpo, timeout=90)
         try:
@@ -279,7 +286,7 @@ def substituir(modelo, campo_data, de, ate, rows, manter=None):
 
 def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, registro=None) -> str:
     if not configurado():
-        raise OmieErro("Defina OMIE_APP_KEY e OMIE_APP_SECRET no .env do servidor")
+        raise OmieErro("Cadastre as chaves do Omie em Sistema → Integrações (chaves)")
     limpar_cache()
     partes = []
     if fluxo:
