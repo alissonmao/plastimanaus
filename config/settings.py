@@ -3,6 +3,7 @@
 Valores sensíveis vêm do arquivo .env (veja .env.example).
 """
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -81,6 +82,8 @@ CACHES = {
         "OPTIONS": {"MAX_ENTRIES": 2000},
     }
 }
+if "test" in sys.argv[1:2]:  # nos testes, nada guardado entre um teste e outro
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
 
 DATABASES = {
     "default": dj_database_url.config(
