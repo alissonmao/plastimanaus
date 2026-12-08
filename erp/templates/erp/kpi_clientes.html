@@ -1,0 +1,34 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>Mês<select name="mes" onchange="this.form.submit()">{% for v, t in meses %}<option value="{{ v }}" {% if v == mes %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+{% if vendedores %}<label>Vendedor<select name="v" onchange="this.form.submit()"><option value="">Todos</option>{% for x in vendedores %}<option {% if x == vend %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>{% endif %}
+<a class="btn sec" href="?mes={{ mes }}&csv=1{% if vend %}&v={{ vend|urlencode }}{% endif %}">Exportar Excel</a></form>
+<div class="kpis">
+  <div class="kpi" title="Clientes que compraram no mês"><small>Compradores</small><b>{{ k.compradores }}</b></div>
+  <div class="kpi"><small>Faturado</small><b>{{ k.faturado|brl }}</b></div>
+  <div class="kpi"><small>Ticket por cliente</small><b>{{ k.ticket_cliente|brl }}</b><small>{{ k.notas }} notas · {{ k.ticket_nota|brl }} por nota</small></div>
+  <div class="kpi" title="Da base ativa (comprou nos 90 dias antes do mês), quantos compraram"><small>Positivação</small><b>{{ k.positivacao|pct }}</b><small>{{ k.positivados }} de {{ k.base }} da base ativa</small></div>
+  <div class="kpi" title="Dos compradores do mês anterior, quantos compraram de novo"><small>Retenção</small><b>{{ k.retencao|pct }}</b></div>
+  <div class="kpi"><small>Novos</small><b class="ok">{{ k.n_novos }}</b></div>
+  <div class="kpi" title="Voltaram depois de mais de 90 dias sem comprar"><small>Reativados</small><b>{{ k.n_reativados }}</b></div>
+  <div class="kpi" title="A última compra completou 90 dias dentro do mês"><small>Perdidos</small><b class="neg">{{ k.n_perdidos }}</b></div>
+  <div class="kpi" title="Clientes regulares comprando menos de 60% da média dos 3 meses anteriores"><small>Caindo</small><b class="neg">{{ k.n_caindo }}</b></div>
+  <div class="kpi"><small>Curva ABC</small><b>{{ k.abc.A }} · {{ k.abc.B }} · {{ k.abc.C }}</b><small>clientes A · B · C</small></div>
+</div>
+<div class="card"><h2>Faturado e compradores nos últimos 12 meses</h2><div class="chart"><canvas id="g"></canvas></div></div>
+<div class="grid g2">
+<div class="card"><h2>Caindo ({{ k.n_caindo }})</h2><div class="tabela" style="max-height:360px"><table><tr><th>Cliente</th><th class="n">Média 3 meses</th><th class="n">No mês</th><th class="n">Ritmo</th></tr>
+{% for c, media, atual, r in k.caindo %}<tr><td>{{ c }}</td><td class="n">{{ media|brl }}</td><td class="n">{{ atual|brl }}</td><td class="n neg">{{ r|pct }}</td></tr>{% empty %}<tr><td colspan="4">Nenhum.</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h2>Perdidos ({{ k.n_perdidos }})</h2><div class="tabela" style="max-height:360px"><table><tr><th>Cliente</th><th>Última compra</th><th class="n">Comprou nos 90 dias antes</th></tr>
+{% for c, ult, val in k.perdidos %}<tr><td>{{ c }}</td><td>{{ ult|date:"d/m/Y" }}</td><td class="n">{{ val|brl }}</td></tr>{% empty %}<tr><td colspan="3">Nenhum.</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h2>Novos ({{ k.n_novos }})</h2><div class="tabela" style="max-height:360px"><table><tr><th>Cliente</th><th class="n">Faturado no mês</th></tr>
+{% for c, v in k.novos %}<tr><td>{{ c }}</td><td class="n">{{ v|brl }}</td></tr>{% empty %}<tr><td colspan="2">Nenhum.</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h2>Reativados ({{ k.n_reativados }})</h2><div class="tabela" style="max-height:360px"><table><tr><th>Cliente</th><th>Compra anterior</th></tr>
+{% for c, ant in k.reativados %}<tr><td>{{ c }}</td><td>{{ ant|date:"d/m/Y" }}</td></tr>{% empty %}<tr><td colspan="2">Nenhum.</td></tr>{% endfor %}</table></div></div>
+</div>
+<div class="card"><h2>Maiores clientes do mês</h2><div class="tabela"><table><tr><th>Cliente</th><th>Curva</th><th class="n">Faturado</th><th class="n">Participação</th></tr>
+{% for c, v, a, p in k.top %}<tr><td>{{ c }}</td><td>{{ a }}</td><td class="n">{{ v|brl }}</td><td class="n">{{ p|pct }}</td></tr>{% empty %}<tr><td colspan="4">Sem vendas no mês.</td></tr>{% endfor %}</table></div></div>
+<p class="helptext">Base ativa = comprou nos 90 dias antes do início do mês. Perdido = a última compra completou 90 dias dentro do mês. Caindo = comprou em 2 dos 3 meses anteriores e está abaixo de 60% da média (no mês corrente, pelo ritmo dos dias úteis).</p>
+{% endblock %}
+{% block scripts %}<script>const G = {{ graf|safe }};
+barras("g", G.labels, [{nome:"Faturado", valores:G.fat, cor:"#186575"}, {nome:"Compradores", valores:G.cli, tipo:"line", eixo:"y2", cor:"#d98a2e"}], {moeda:true, y2:true});</script>{% endblock %}

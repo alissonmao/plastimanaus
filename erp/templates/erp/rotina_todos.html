@@ -1,0 +1,6 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<div class="card"><table><tr><th>Pessoa</th><th>Áreas</th><th class="n">Tarefas</th><th></th></tr>
+{% for p in pessoas %}<tr><td>{{ p.u.get_full_name|default:p.u.username }}</td><td>{{ p.areas }}</td><td class="n">{{ p.n }}</td><td><a href="{% url 'rotina_usuario' p.u.pk %}">Ver rotina</a></td></tr>{% endfor %}
+</table><p class="helptext">As áreas de cada pessoa são marcadas em Cadastros → Usuários.</p></div>
+{% endblock %}

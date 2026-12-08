@@ -1,0 +1,21 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>Mês<select name="mes" onchange="this.form.submit()">{% for v, t in meses %}<option value="{{ v }}" {% if v == mes %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label></form>
+<h2 class="hoje-area">Movimento de {{ rot_mes }}</h2>
+<div class="kpis"><div class="kpi"><small>Recebido</small><b class="ok">{{ k.recebido|brl }}</b></div><div class="kpi"><small>Pago</small><b class="neg">{{ k.pago|brl }}</b></div>
+<div class="kpi"><small>Resultado de caixa</small><b class="{% if k.resultado < 0 %}neg{% else %}ok{% endif %}">{{ k.resultado|brl }}</b></div><div class="kpi"><small>Faturado</small><b>{{ k.faturado|brl }}</b></div>
+<div class="kpi" title="Dias entre a emissão e o recebimento, ponderado pelo valor"><small>Prazo médio de recebimento</small><b>{% if k.pmr is not None %}{{ k.pmr|num:0 }} dias{% else %}—{% endif %}</b></div>
+<div class="kpi" title="Dias entre a emissão e o pagamento, ponderado pelo valor"><small>Prazo médio de pagamento</small><b>{% if k.pmp is not None %}{{ k.pmp|num:0 }} dias{% else %}—{% endif %}</b></div>
+<div class="kpi"><small>Recebido com atraso</small><b>{{ k.rec_atraso|pct }}</b></div><div class="kpi"><small>Pago com atraso</small><b>{{ k.pag_atraso|pct }}</b></div></div>
+<h2 class="hoje-area">Hoje</h2>
+<div class="kpis"><div class="kpi"><small>Carteira a receber</small><b>{{ k.carteira|brl }}</b></div>
+<div class="kpi" title="Vencido ÷ carteira a receber"><small>Inadimplência</small><b class="neg">{{ k.inadimplencia|pct }}</b><small>{{ k.vencido|brl }} vencido</small></div>
+<div class="kpi"><small>A pagar em aberto</small><b>{{ k.pagar|brl }}</b><small>{{ k.pagar_venc|brl }} vencido</small></div>
+<div class="kpi"><small>Saldo nos bancos</small><b>{% if k.saldo is not None %}{{ k.saldo|brl }}{% else %}—{% endif %}</b></div>
+<div class="kpi" title="Saldo ÷ pago por dia útil no mês"><small>Dias de caixa</small><b>{% if k.dias_caixa is not None %}{{ k.dias_caixa|num:0 }}{% else %}—{% endif %}</b></div>
+<div class="kpi" title="Saldo + a receber em 30 dias − a pagar vencido e em 30 dias"><small>Folga em 30 dias</small><b class="{% if k.folga30 is not None and k.folga30 < 0 %}neg{% else %}ok{% endif %}">{% if k.folga30 is not None %}{{ k.folga30|brl }}{% else %}—{% endif %}</b></div></div>
+<div class="card"><h2>Recebido × pago nos últimos 6 meses</h2><div class="chart"><canvas id="g"></canvas></div></div>
+<p class="helptext">Pago e recebido pela data de pagamento; em aberto pelo vencimento. Transferências entre contas, rendimentos, estornos e cancelados ficam fora.</p>
+{% endblock %}
+{% block scripts %}<script>const G = {{ graf|safe }};
+barras("g", G.labels, [{nome:"Recebido", valores:G.rec, cor:"#0f7a3d"}, {nome:"Pago", valores:G.pag, cor:"#c62828"}], {moeda:true});</script>{% endblock %}

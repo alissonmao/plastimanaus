@@ -1,0 +1,6 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p class="sub">{{ ok }} de {{ linhas|length }} conferências sem problema. Cada linha diz o que está errado, quanto pesa e onde corrigir.</p>
+<div class="card"><table><tr><th>O que confere</th><th class="n">Quantidade</th><th class="n">Valor</th><th>Onde corrigir</th></tr>
+{% for l in linhas %}<tr><td>{% if l.n %}<span class="tg atencao">Corrigir</span>{% else %}<span class="tg" style="background:#e7f6ec;color:#1d7a3e">Ok</span>{% endif %} {{ l.titulo }}</td><td class="n">{{ l.n }}</td><td class="n">{% if l.valor %}{{ l.valor|brl }}{% endif %}</td><td>{{ l.onde }}{% if l.url and l.n %} <a href="{{ l.url }}">abrir →</a>{% endif %}</td></tr>{% endfor %}</table></div>
+{% endblock %}

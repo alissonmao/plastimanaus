@@ -104,4 +104,4 @@ def painel(request):
 
 def inicio(request):
     """Para onde o usuário vai depois do login."""
-    return redirect("sec_painel" if tem_secretaria(request.user) else "dashboard")
+    return redirect("sec_painel" if tem_secretaria(request.user) else "hoje")

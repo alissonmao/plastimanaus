@@ -1,0 +1,8 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<p class="sub nao-imprimir">O que {% if pessoa == user %}você faz{% else %}{{ pessoa.get_full_name|default:pessoa.username }} faz{% endif %} no sistema, em que momento e onde fica cada tela. <button class="btn sec" onclick="window.print()">Imprimir / PDF</button></p>
+{% for momento, tarefas in rotina %}<div class="card"><h2>{{ momento }}</h2><table>
+<tr><th style="width:55%">O que fazer</th><th>Onde fica</th><th>Área</th></tr>
+{% for t in tarefas %}<tr><td><a href="{{ t.url }}">{{ t.texto }}</a></td><td>{{ t.onde }}</td><td>{{ t.area }}</td></tr>{% endfor %}
+</table></div>{% empty %}<p>Nenhuma tarefa para as áreas desta pessoa.</p>{% endfor %}
+{% endblock %}

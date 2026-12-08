@@ -1,0 +1,13 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>Mês<select name="mes" onchange="this.form.submit()">{% for v, t in meses %}<option value="{{ v }}" {% if v == mes %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label></form>
+<div class="kpis"><div class="kpi"><small>Produzido OK</small><b>{{ ok|num:0 }} kg</b></div><div class="kpi"><small>Perdas</small><b class="neg">{{ perdas|num:0 }} kg</b><small>{{ pct|pct }} do total</small></div>
+<div class="kpi"><small>Vendido</small><b>{{ vendido|num:0 }} kg</b><small>{{ cobertura|pct }} do produzido</small></div><div class="kpi"><small>Milheiros</small><b>{{ milheiros|num:0 }}</b></div>
+<div class="kpi"><small>Apontamentos</small><b>{{ n }}</b><small>{{ parados }} com 0 kg</small></div></div>
+<div class="grid g2">
+<div class="card"><h2>Por setor</h2><table><tr><th>Setor</th><th class="n">OK kg</th><th class="n">Perdas kg</th><th class="n">% perdas</th></tr>
+{% for s, ok, p, pc in por_setor %}<tr><td>{{ s }}</td><td class="n">{{ ok|num:0 }}</td><td class="n">{{ p|num:0 }}</td><td class="n">{{ pc|pct }}</td></tr>{% empty %}<tr><td colspan="4">Sem apontamentos no mês.</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Por máquina</h2><div class="tabela" style="max-height:420px"><table><tr><th>Máquina</th><th class="n">OK kg</th><th class="n">Perdas kg</th><th class="n">% perdas</th><th class="n">Apontamentos</th></tr>
+{% for m, ok, p, pc, n in por_maq %}<tr><td>{{ m }}</td><td class="n">{{ ok|num:0 }}</td><td class="n">{{ p|num:0 }}</td><td class="n">{{ pc|pct }}</td><td class="n">{{ n }}</td></tr>{% empty %}<tr><td colspan="5">Sem apontamentos no mês.</td></tr>{% endfor %}</table></div></div>
+</div>
+{% endblock %}

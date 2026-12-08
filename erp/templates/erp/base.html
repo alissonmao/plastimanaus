@@ -18,6 +18,7 @@
 </nav>
 <main class="{% block main_classe %}{% endblock %}">
   {% block titulo_pagina %}<h1>{{ titulo }}<form method="post" action="{% url 'favorito_alternar' %}" class="fav">{% csrf_token %}<input type="hidden" name="url" value="{{ request.path }}"><input type="hidden" name="titulo" value="{{ titulo }}"><button title="{% if favorito_atual %}Tirar da Rotina{% else %}Colocar na Rotina{% endif %}" class="{% if favorito_atual %}on{% endif %}">{% if favorito_atual %}★{% else %}☆{% endif %}</button></form></h1>{% endblock %}
+  {% if abas_tela %}<nav class="tabs abas-tela">{% for a in abas_tela %}<a href="{{ a.url }}" class="{% if a.ativo %}on{% endif %}">{{ a.label }}</a>{% endfor %}</nav>{% endif %}
   {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
   {% block conteudo %}{% endblock %}
 </main></div>

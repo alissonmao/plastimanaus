@@ -3,12 +3,22 @@ from django.urls import path
 
 from . import faturamento as fat
 from . import financeiro as fin
-from . import estoque, favoritos, pedidos, problemas_views, usuarios, views
+from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
 from . import auditoria
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
+    path("hoje/", hoje.tela, name="hoje"),
+    path("rotina/", rotina.minha, name="rotina"),
+    path("rotina/todos/", rotina.todos, name="rotina_todos"),
+    path("rotina/usuario/<int:pk>/", rotina.de_usuario, name="rotina_usuario"),
+    path("resumo-do-dia/", resumo.tela, name="resumo_dia"),
+    path("relatorios/kpi/clientes/", kpis.clientes, name="kpi_clientes"),
+    path("relatorios/kpi/produtos/", kpis.produtos, name="kpi_produtos"),
+    path("relatorios/kpi/financeiro/", kpis.financeiro, name="kpi_financeiro"),
+    path("relatorios/kpi/producao/", kpis.producao, name="kpi_producao"),
+    path("relatorios/kpi/saude/", kpis.saude, name="kpi_saude"),
     path("problemas/", problemas_views.tela, name="problemas"),
     path("problemas/dispensar/", problemas_views.dispensar, name="problemas_dispensar"),
     path("problemas/desfazer/<int:pk>/", problemas_views.desfazer, name="problemas_desfazer"),

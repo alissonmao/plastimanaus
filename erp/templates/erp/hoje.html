@@ -1,0 +1,16 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p class="sub" style="margin-top:-6px">{{ saudacao }} · {{ data_extenso }} · <a href="{% url 'resumo_dia' %}">Resumo do dia</a> · <a href="{% url 'rotina' %}">Minha rotina</a></p>
+{% for area, itens in blocos %}<h2 class="hoje-area">{{ area }}</h2>
+<div class="kpis">{% for rot, v, tipo, url in itens %}<a class="kpi kpi-link" href="{{ url }}"><small>{{ rot }}</small><b>{% if v is None %}—{% elif tipo == "brl" %}{{ v|brl }}{% elif tipo == "pct" %}{{ v|pct }}{% else %}{{ v|num:0 }}{% endif %}</b></a>{% endfor %}</div>
+{% endfor %}
+<div class="grid g2">
+<div class="card"><h2>Pede ação</h2>
+{% for p in acao %}<div class="hoje-item"><span class="tg {{ p.grav }}">{% if p.grav == "critico" %}Crítico{% else %}Atenção{% endif %}</span> <b>{{ p.titulo }}</b> <small class="sub">{{ p.area }}</small>{% if p.url %} <a href="{{ p.url }}">abrir →</a>{% endif %}</div>
+{% empty %}<p class="sub">Nada crítico nem de atenção agora.</p>{% endfor %}
+<p><a href="{% url 'problemas' %}">Ver todos os problemas →</a></p></div>
+<div class="card"><h2>Filas de trabalho</h2>
+{% for f in filas %}<div class="hoje-item"><a href="{{ f.url }}"><b>{{ f.titulo }}</b></a> <span class="badge">{{ f.n }}</span>{% if f.valor %} · {{ f.valor|brl }}{% endif %}</div>
+{% empty %}<p class="sub">Nenhuma fila esperando você.</p>{% endfor %}</div>
+</div>
+{% endblock %}

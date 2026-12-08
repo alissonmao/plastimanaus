@@ -1,0 +1,12 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>Mês<select name="mes" onchange="this.form.submit()">{% for v, t in meses %}<option value="{{ v }}" {% if v == mes %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<label>Linha<select name="linha" onchange="this.form.submit()"><option value="">Todas</option>{% for x in op_linhas %}<option {% if x == linha %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+<a class="btn sec" href="?mes={{ mes }}&csv=1{% if linha %}&linha={{ linha|urlencode }}{% endif %}">Exportar Excel</a></form>
+<div class="kpis"><div class="kpi"><small>Faturado</small><b>{{ total|brl }}</b></div><div class="kpi"><small>Kg faturados</small><b>{{ kg_tot|num:0 }}</b></div>
+<div class="kpi"><small>Preço médio por kg</small><b>{{ rs_kg|brl }}</b></div><div class="kpi"><small>Produtos vendidos</small><b>{{ n_prod }}</b></div></div>
+<div class="card"><div class="tabela"><table><tr><th>Produto</th><th>Linha</th><th>Curva</th><th class="n">Faturado</th><th class="n">Kg</th><th class="n">R$/kg</th><th class="n">Clientes</th><th class="n">Penetração</th><th class="n">Participação</th><th class="n">Contra mês anterior</th></tr>
+{% for l in linhas %}<tr><td>{{ l.nome }}</td><td>{{ l.linha|default:"" }}</td><td>{{ l.curva }}</td><td class="n">{{ l.fat|brl }}</td><td class="n">{{ l.kg|num:0 }}</td><td class="n">{{ l.rs_kg|brl }}</td><td class="n">{{ l.clientes }}</td><td class="n">{{ l.penetracao|pct }}</td><td class="n">{{ l.part|pct }}</td><td class="n {% if l.var is not None and l.var < 0 %}neg{% else %}ok{% endif %}">{{ l.var|pct }}</td></tr>
+{% empty %}<tr><td colspan="10">Sem vendas no mês.</td></tr>{% endfor %}</table></div>
+<p class="helptext">Penetração = clientes que levaram o produto ÷ clientes que compraram no mês. Curva A até 80% do faturado, B até 95%.</p></div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p class="sub">O que aconteceu {% if de == ate %}em {{ de|date:"d/m/Y" }}{% else %}de {{ de|date:"d/m" }} a {{ ate|date:"d/m/Y" }}{% endif %} e o que vence hoje. <button class="btn sec nao-imprimir" onclick="window.print()">Imprimir / PDF</button></p>
+{% for b in blocos %}<div class="card"><h2>{{ b.area }}</h2>
+<div class="kpis">{% for rot, v, tipo in b.numeros %}<div class="kpi"><small>{{ rot }}</small><b>{% if v is None %}—{% elif tipo == "brl" %}{{ v|brl }}{% elif tipo == "pct" %}{{ v|pct }}{% else %}{{ v|num:0 }}{% endif %}</b></div>{% endfor %}</div>
+{% if b.lista %}<h3 style="font-size:13px;margin:4px 0">{{ b.lista_titulo }}</h3><table>{% for nome, v in b.lista %}<tr><td>{{ nome|default:"—" }}</td><td class="n">{% if b.area == "Produção" %}{{ v|num:0 }} kg{% else %}{{ v|brl }}{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+</div>{% empty %}<p>Sem áreas para mostrar.</p>{% endfor %}
+{% endblock %}
