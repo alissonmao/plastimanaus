@@ -302,7 +302,7 @@ def dre(request):
     """Receitas e despesas por grupo/categoria e mês. Caixa = valor pago na data do pagamento;
     competência = valor do título na data de emissão."""
     regime = request.GET.get("regime", "caixa")
-    ano = int(request.GET.get("ano") or date.today().year)
+    ano = int("".join(ch for ch in request.GET.get("ano", "") if ch.isdigit()) or date.today().year)
     linhas = defaultdict(lambda: defaultdict(lambda: Z))  # (tipo, grupo, categoria) -> mes -> valor
     # Clique num valor: lançamentos daquela conta (tipo/grupo/categoria) e mês
     dt, dg, dc = request.GET.get("dt", ""), request.GET.get("dg"), request.GET.get("dc")
