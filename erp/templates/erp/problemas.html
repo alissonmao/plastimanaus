@@ -1,7 +1,7 @@
 {% extends "erp/base.html" %}{% load fmt %}
 {% block conteudo %}
 <div class="pb-topo"><span class="sub">Última conferência: <b>{{ conferido|date:"d/m/Y H:i" }}</b> · confere de novo a cada 5 minutos{% if vendedor %} · mostrando a carteira de <b>{{ vendedor }}</b>{% endif %}</span>
-  <a class="btn" href="?{% if area %}area={{ area|urlencode }}{% endif %}{% if ver_disp %}ver=dispensados{% endif %}">Conferir agora</a></div>
+  <a class="btn" href="?agora=1{% if area %}&area={{ area|urlencode }}{% endif %}{% if ver_disp %}&ver=dispensados{% endif %}">Conferir agora</a></div>
 
 <div class="pb-quadros">
   <a class="pbq critico" href="?">{{ cont.critico }}<small>Críticos · resolver hoje</small></a>

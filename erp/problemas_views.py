@@ -22,11 +22,43 @@ def _chave(user):
     return f"problemas-criticos-{user.pk}"
 
 
+def _versao():
+    """Muda quando alguém dispensa ou devolve um problema (as dispensas valem para todos)."""
+    return cache.get("problemas-versao") or 0
+
+
+def _invalidar():
+    cache.set("problemas-versao", time.time(), None)
+
+
+def _chave_res(user):
+    return f"problemas-res-{user.pk}-{_versao()}"
+
+
 def _recalcular(user):
-    res, _ = PB.conferir(user)
+    res, disp = PB.conferir(user)
+    agora = time.time()
+    try:
+        cache.set(_chave_res(user), (res, disp, agora), 24 * 3600)
+    except Exception:  # resultado que não dá para guardar: segue sem cache
+        pass
     n = sum(1 for r in res if r.regra.gravidade == PB.CRITICO)
-    cache.set(_chave(user), (n, time.time()), 24 * 3600)
+    cache.set(_chave(user), (n, agora), 24 * 3600)
     return n
+
+
+def resultados(user, forcar=False):
+    """Resultados da última conferência (até 5 min); mais velhos são devolvidos na hora e recalculados em segundo plano."""
+    v = None if forcar else cache.get(_chave_res(user))
+    if not v:
+        _recalcular(user)
+        v = cache.get(_chave_res(user))
+        if not v:
+            res, disp = PB.conferir(user)
+            return res, disp, time.time()
+    elif time.time() - v[2] > CACHE_SEG:
+        _recalcular_fundo(user)
+    return v
 
 
 def _recalcular_fundo(user):
@@ -72,8 +104,7 @@ def _link(rg):
 
 
 def tela(request):
-    res, disp = PB.conferir(request.user)
-    cache.set(_chave(request.user), (sum(1 for r in res if r.regra.gravidade == PB.CRITICO), time.time()), 24 * 3600)
+    res, disp, quando = resultados(request.user, forcar=bool(request.GET.get("agora")))
     areas_user = PB.areas_do_usuario(request.user)
     area = request.GET.get("area", "")
     com_regra = {rg.area for rg in PB.REGRAS}
@@ -88,7 +119,7 @@ def tela(request):
     return render(request, "erp/problemas.html", dict(
         tempos=sorted(PB.ULTIMOS_TEMPOS.items(), key=lambda x: -x[1]) if request.user.is_staff else [],
         titulo="Problemas para resolver", lista=lista, cont=cont, n_disp=len(disp), por_area=por_area, area=area,
-        ver_disp=ver_disp, total=len(res), conferido=timezone.localtime(), vendedor=PB.vendedor_do_usuario(request.user)))
+        ver_disp=ver_disp, total=len(res), conferido=timezone.localtime(timezone.datetime.fromtimestamp(quando, tz=timezone.get_current_timezone())), vendedor=PB.vendedor_do_usuario(request.user)))
 
 
 def _voltar(request):
@@ -107,6 +138,7 @@ def dispensar(request):
     DispensaProblema.objects.filter(regra=regra, volta_em__gt=timezone.localdate()).delete()
     DispensaProblema.objects.create(regra=regra, volta_em=volta, usuario=request.user)
     cache.delete(_chave(request.user))
+    _invalidar()
     messages.success(request, f"“{rg.nome}” dispensado. Volta em {volta:%d/%m/%Y} se o problema continuar.")
     return _voltar(request)
 
@@ -119,5 +151,6 @@ def desfazer(request, pk):
         raise Http404
     d.delete()
     cache.delete(_chave(request.user))
+    _invalidar()
     messages.success(request, f"“{rg.nome}” voltou para a lista.")
     return _voltar(request)
