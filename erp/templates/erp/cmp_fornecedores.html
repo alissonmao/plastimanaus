@@ -1,0 +1,17 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<div class="card"><h3>{% if editar %}Alterar {{ editar.nome }}{% else %}Novo fornecedor{% endif %}</h3>
+<form method="post" class="filtros" style="flex-wrap:wrap">{% csrf_token %}{% if editar %}<input type="hidden" name="pk" value="{{ editar.pk }}">{% endif %}
+<label>Nome<input name="nome" value="{{ editar.nome }}" required list="sug-forn"></label><label>CNPJ/CPF<input name="cnpj" value="{{ editar.cnpj }}"></label>
+<label>Contato<input name="contato" value="{{ editar.contato }}"></label><label>Telefone / WhatsApp<input name="telefone" value="{{ editar.telefone }}"></label>
+<label>E-mail<input name="email" value="{{ editar.email }}"></label><label>Cidade<input name="cidade" value="{{ editar.cidade }}"></label>
+<label>O que fornece<input name="categorias" value="{{ editar.categorias }}"></label><label>Observação<input name="observacao" value="{{ editar.observacao }}"></label>
+{% if editar %}<label>Situação<select name="ativo"><option value="1">Ativo</option><option value="0" {% if not editar.ativo %}selected{% endif %}>Inativo</option></select></label>{% endif %}
+<button class="btn">Salvar</button>{% if editar %} <a class="btn sec" href="{% url 'cmp_fornecedores' %}">Cancelar</a>{% endif %}</form>
+<datalist id="sug-forn">{% for n, d in sugestoes %}<option value="{{ n }}">{{ d }}</option>{% endfor %}</datalist>
+{% if sugestoes %}<p class="helptext">Ao digitar o nome aparecem os fornecedores das contas a pagar que ainda não estão aqui.</p>{% endif %}</div>
+<form class="card filtros" method="get"><label>Nome, CNPJ ou o que fornece<input name="q" value="{{ q }}"></label><button class="btn">Filtrar</button></form>
+<div class="card"><div class="tabela"><table><tr><th>Nome</th><th>CNPJ/CPF</th><th>Contato</th><th>Telefone</th><th>E-mail</th><th>O que fornece</th><th></th></tr>
+{% for f in rows %}<tr{% if not f.ativo %} style="opacity:.5"{% endif %}><td>{{ f.nome }}</td><td>{{ f.cnpj }}</td><td>{{ f.contato }}</td><td>{{ f.telefone }}</td><td>{{ f.email }}</td><td>{{ f.categorias }}</td>
+<td><a href="?editar={{ f.pk }}">alterar</a></td></tr>{% empty %}<tr><td colspan="7">Nenhum fornecedor cadastrado.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

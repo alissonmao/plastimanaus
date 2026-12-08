@@ -1,0 +1,24 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="card"><h3>Nova solicitação</h3>
+<form method="post" action="{% url 'cmp_solicitar' %}" id="f-sol">{% csrf_token %}
+<div class="filtros"><label>Setor<input name="setor"></label><label>Precisa até<input type="date" name="necessidade"></label><label style="flex:1">Para quê<input name="justificativa"></label></div>
+<div class="tabela"><table id="linhas"><tr><th>Item (escolha da lista ou escreva)</th><th>Quantidade</th><th>Unidade</th><th>É serviço</th></tr>
+{% for n in "012" %}<tr><td><input name="descricao" list="itens-alm" style="width:100%"></td><td><input name="quantidade" size="6"></td><td><input name="unidade" value="un" size="4"></td><td><input type="checkbox" name="servico" value="{{ forloop.counter0 }}"></td></tr>{% endfor %}
+</table></div>
+<datalist id="itens-alm">{% for i in itens_alm %}<option value="{{ i.descricao }}">{{ i.unidade }}</option>{% endfor %}</datalist>
+<button type="button" class="btn sec" onclick="var t=document.getElementById('linhas'),r=t.rows[1].cloneNode(true),n=t.rows.length-1;r.querySelectorAll('input').forEach(function(x){if(x.type=='checkbox'){x.checked=false;x.value=n}else if(x.name!='unidade'){x.value=''}});t.appendChild(r)">+ Linha</button>
+<button class="btn">Enviar solicitação</button></form></div>
+<form class="card filtros" method="get"><label>Situação<select name="sit"><option value="">Em andamento</option>{% for k, v in SIT %}<option value="{{ k }}" {% if k == sit %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label><button class="btn">Filtrar</button></form>
+<form method="post" action="{% url 'cmp_para_cotacao' %}" class="card">{% csrf_token %}
+<div class="tabela"><table><tr>{% if comprador %}<th></th>{% endif %}<th>Nº</th><th>Data</th><th>Quem pediu</th><th>Setor</th><th>Precisa até</th><th>Itens</th><th>Situação</th><th></th></tr>
+{% for s in rows %}<tr>{% if comprador %}<td>{% if s.situacao == 'aberta' %}<input type="checkbox" name="sol" value="{{ s.pk }}">{% endif %}</td>{% endif %}
+<td>{{ s.numero }}</td><td>{{ s.data|date:"d/m/Y" }}</td><td>{{ s.solicitante.get_full_name|default:s.solicitante.username }}</td><td>{{ s.setor }}</td>
+<td>{{ s.necessidade|date:"d/m/Y" }}{% if s.necessidade and s.necessidade < hoje and s.situacao == 'aberta' %} <span class="st neg">passou</span>{% endif %}</td>
+<td>{% for i in s.itens.all %}{{ i.quantidade|num:2 }} {{ i.unidade }} {{ i.descricao }}{% if i.servico %} (serviço){% endif %}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if s.justificativa %}<div class="helptext">{{ s.justificativa }}</div>{% endif %}</td>
+<td><span class="st {% if s.situacao == 'confirmada' or s.situacao == 'entregue' %}ok{% elif s.situacao == 'cancelada' %}neg{% else %}warn{% endif %}">{{ s.get_situacao_display }}</span></td>
+<td>{% if s.situacao == 'entregue' and s.solicitante_id == request.user.pk %}<button class="btn" formaction="{% url 'cmp_sol_acao' s.pk %}" name="acao" value="confirmar">Recebi</button>{% endif %}
+{% if s.situacao == 'aberta' or s.situacao == 'retirada' %}{% if s.solicitante_id == request.user.pk or request.user.is_staff %}<button class="btn sec" formaction="{% url 'cmp_sol_acao' s.pk %}" name="acao" value="cancelar" onclick="return confirm('Cancelar a solicitação {{ s.numero }}?')">Cancelar</button>{% endif %}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="9">Nenhuma solicitação.</td></tr>{% endfor %}</table></div>
+{% if comprador %}<button class="btn">Mandar as marcadas para cotação</button>{% endif %}</form>
+{% endblock %}

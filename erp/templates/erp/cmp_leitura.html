@@ -1,0 +1,11 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p class="helptext">A IA leu o arquivo <b>{{ le.arquivo }}</b>. Confira cada linha: o item da nossa cotação e o preço unitário. Só grava o que tiver item e preço.</p>
+<form method="post" class="card">{% csrf_token %}
+<div class="tabela"><table><tr><th>No arquivo do fornecedor</th><th>É o nosso item</th><th>Preço unitário</th></tr>
+{% for n, l in linhas %}<tr><td>{{ l.descricao }}</td><td><select name="item_{{ n }}"><option value="">— não gravar —</option>{% for i in itens %}<option value="{{ i.pk }}" {% if i.pk == l.item_id %}selected{% endif %}>{{ i.descricao }} ({{ i.quantidade|num:2 }} {{ i.unidade }})</option>{% endfor %}</select></td>
+<td><input name="preco_{{ n }}" value="{% if l.preco_unitario is not None %}{{ l.preco_unitario }}{% endif %}" size="10"></td></tr>
+{% empty %}<tr><td colspan="3">A IA não achou linhas de preço no arquivo.</td></tr>{% endfor %}</table></div>
+<div class="filtros"><label>Prazo (dias)<input name="prazo" value="{{ le.resultado.prazo_dias|default_if_none:'' }}" size="5"></label><label>Condição de pagamento<input name="condicao" value="{{ le.resultado.condicao|default_if_none:'' }}"></label>
+<button class="btn">Gravar preços</button> <a class="btn sec" href="{% url 'cmp_cotacao' cot.pk %}">Voltar</a></div></form>
+{% endblock %}

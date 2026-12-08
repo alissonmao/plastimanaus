@@ -1,0 +1,17 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get">
+  <label>De<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label><label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label>
+  <label>Tipo<select name="tipo"><option value="">Todos</option>{% for k, v in TIPOS %}<option value="{{ k }}" {% if k == tipo %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Mostrar<select name="so"><option value="">Tudo</option><option value="sem_pedido" {% if so == 'sem_pedido' %}selected{% endif %}>Só entradas sem pedido</option></select></label>
+  <label>Item, pessoa, setor ou máquina<input name="q" value="{{ q }}"></label><button class="btn">Filtrar</button>
+  <a class="btn sec" href="?{{ request.GET.urlencode }}&exportar=1">Exportar Excel</a></form>
+<div class="kpis"><div class="kpi"><small>Consumo no período (custo)</small><b>{{ consumo|brl }}</b></div>
+{% for s, v in por_setor|slice:":3" %}<div class="kpi"><small>{{ s }}</small><b>{{ v|brl }}</b></div>{% endfor %}</div>
+{% if por_maq %}<div class="card"><h3>Gasto com peças por máquina</h3><div class="tabela"><table>{% for m, v in por_maq %}<tr><td>{{ m }}</td><td class="n">{{ v|brl }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+<div class="card"><div class="tabela"><table><tr><th>Data</th><th>Item</th><th>Tipo</th><th class="n">Quantidade</th><th class="n">Custo</th><th>Pessoa / setor</th><th>Máquina</th><th>Origem</th><th>Motivo</th></tr>
+{% for m in rows %}<tr><td>{{ m.data|date:"d/m/Y" }}</td><td>{{ m.item.descricao }}</td><td>{{ m.get_tipo_display }}{% if m.sem_pedido %} <span class="st warn">sem pedido</span>{% endif %}</td>
+<td class="n">{{ m.quantidade|num:2 }}</td><td class="n">{{ m.custo_unit|brl }}</td><td>{{ m.pessoa }}{% if m.setor %} · {{ m.setor }}{% endif %}</td><td>{{ m.maquina.descricao|default:"" }}</td>
+<td>{% if m.pedido %}<a href="{% url 'cmp_pedido' m.pedido.pk %}">PC {{ m.pedido.numero }}</a>{% elif m.solicitacao %}Solic. {{ m.solicitacao.numero }}{% endif %}</td><td>{{ m.motivo }}</td></tr>
+{% empty %}<tr><td colspan="9">Nenhuma movimentação no período.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

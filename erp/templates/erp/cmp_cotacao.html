@@ -1,0 +1,34 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p><span class="st {% if cot.situacao == 'aprovada' %}ok{% elif cot.situacao == 'cancelada' or cot.situacao == 'devolvida' %}neg{% else %}warn{% endif %}">{{ cot.get_situacao_display }}</span>
+{{ cot.titulo }}{% if cot.obs_aprovacao %} · <b>Aprovação:</b> {{ cot.obs_aprovacao }}{% endif %}
+{% for p in cot.pedidos.all %} · <a href="{% url 'cmp_pedido' p.pk %}">Pedido de compra {{ p.numero }}</a>{% endfor %}</p>
+{% if editavel %}<div class="card"><div class="filtros" style="flex-wrap:wrap">
+<form method="post" class="filtros">{% csrf_token %}<input type="hidden" name="acao" value="item"><label>Item<input name="descricao" list="itens-alm" required></label><label>Qtd.<input name="quantidade" size="6" required></label><label>Unid.<input name="unidade" value="un" size="4"></label><button class="btn sec">+ Item</button></form>
+<form method="post" class="filtros">{% csrf_token %}<input type="hidden" name="acao" value="fornecedor"><label>Fornecedor<select name="fornecedor">{% for f in todos_forn %}<option value="{{ f.pk }}">{{ f.nome }}</option>{% endfor %}</select></label><button class="btn sec">+ Fornecedor</button> <a href="{% url 'cmp_fornecedores' %}" class="helptext">cadastrar</a></form>
+</div><datalist id="itens-alm">{% for i in itens_alm %}<option value="{{ i.descricao }}">{% endfor %}</datalist></div>{% endif %}
+
+{% if forns %}<div class="card"><h3>Pedir cotação</h3><div class="tabela"><table>
+{% for f in forns %}<tr><td>{{ f.nome }}</td><td><a class="btn sec" target="_blank" href="{% url 'cmp_cotacao_doc' cot.pk f.pk %}">Documento / PDF</a>
+{% if f.wa %}<a class="btn sec" target="_blank" href="{{ f.wa }}">WhatsApp</a>{% endif %}{% if f.mail %}<a class="btn sec" href="{{ f.mail }}">E-mail</a>{% endif %}
+{% if not f.wa and not f.mail %}<span class="helptext">sem telefone e e-mail no cadastro</span>{% endif %}</td>
+<td>{% if editavel %}<form method="post" enctype="multipart/form-data" class="filtros" style="margin:0">{% csrf_token %}<input type="hidden" name="fornecedor" value="{{ f.pk }}">
+<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,.txt"><button class="btn sec" formaction="{% url 'cmp_ler_cotacao' cot.pk %}" {% if not ia %}disabled title="Precisa da chave da Anthropic em Integrações"{% endif %}>Ler resposta com IA</button></form>{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% if leituras %}<p><b>Respostas lidas:</b> {% for l in leituras %}{{ l.fornecedor.nome }} ({{ l.arquivo }}): {% if l.status == 'lido' %}<a class="btn" href="{% url 'cmp_leitura' l.pk %}">Conferir e gravar</a>{% elif l.status == 'lendo' %}<span class="st warn">lendo…</span>{% elif l.status == 'erro' %}<span class="st neg" title="{{ l.erro }}">erro</span>{% else %}<span class="st ok">gravado</span>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</div>{% endif %}
+
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="acao" value="precos"><h3>Comparativo de preços (unitário)</h3>
+<div class="tabela"><table><tr><th>Item</th><th class="n">Qtd.</th>{% for f in forns %}<th class="n">{{ f.nome|truncatechars:22 }}</th>{% endfor %}{% if editavel %}<th></th>{% endif %}</tr>
+{% for it in itens %}<tr><td>{{ it.descricao }}</td><td class="n">{{ it.quantidade|num:2 }} {{ it.unidade }}</td>
+{% for f, p in it.linhas %}<td class="n">{% if editavel %}<input name="p_{{ it.pk }}_{{ f.pk }}" value="{% if p %}{{ p.preco|num:4 }}{% endif %}" size="8" style="text-align:right{% if p and p.preco == it.menor %};font-weight:700;color:#1a7f37{% endif %}">{% elif p %}<span {% if p.preco == it.menor %}style="font-weight:700;color:#1a7f37"{% endif %}>{{ p.preco|brl }}</span>{% if it.escolhido_id == f.pk %} ✓{% endif %}{% endif %}</td>{% endfor %}
+{% if editavel %}<td><button class="btn sec" name="acao" value="tirar_item" formnovalidate onclick="this.form.item.value='{{ it.pk }}'">tirar</button></td>{% endif %}</tr>
+{% empty %}<tr><td colspan="{{ forns|length|add:3 }}">Inclua os itens da cotação.</td></tr>{% endfor %}
+{% if forns %}<tr><td><b>Total</b></td><td></td>{% for f in forns %}<td class="n"><b>{{ tot|get_item:f.pk|brl }}</b>{% if not completos|get_item:f.pk %}<div class="helptext">incompleto</div>{% endif %}</td>{% endfor %}{% if editavel %}<td></td>{% endif %}</tr>
+{% if editavel %}<tr><td>Prazo (dias)</td><td></td>{% for f in forns %}<td class="n"><input name="z_{{ f.pk }}" size="5"></td>{% endfor %}<td></td></tr>
+<tr><td>Condição de pagamento</td><td></td>{% for f in forns %}<td class="n"><input name="c_{{ f.pk }}" size="10"></td>{% endfor %}<td></td></tr>
+<tr><td></td><td></td>{% for f in forns %}<td class="n"><button class="btn sec" name="acao" value="tirar_fornecedor" onclick="this.form.fornecedor.value='{{ f.pk }}'">tirar</button></td>{% endfor %}<td></td></tr>{% endif %}{% endif %}
+</table></div><input type="hidden" name="item"><input type="hidden" name="fornecedor">
+{% if editavel %}<button class="btn">Gravar preços</button> <button class="btn" name="acao" value="aprovacao">Mandar para aprovação</button>
+<button class="btn sec" name="acao" value="cancelar" onclick="return confirm('Cancelar a cotação? As solicitações voltam a ficar abertas.')">Cancelar cotação</button>{% endif %}</form>
+{% endblock %}

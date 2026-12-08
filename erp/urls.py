@@ -5,7 +5,8 @@ from . import faturamento as fat
 from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
-from . import auditoria, conciliacao, custos, dda, orcamentos
+from . import almoxarifado as alm
+from . import auditoria, compras, conciliacao, custos, dda, orcamentos
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
@@ -78,5 +79,29 @@ urlpatterns = [
     path("usuarios/novo/", usuarios.form, name="usuario_novo"),
     path("usuarios/<int:pk>/", usuarios.form, name="usuario_editar"),
     path("omie/", views.omie_view, name="omie"),
+    path("compras/solicitacoes/", compras.solicitacoes, name="cmp_solicitacoes"),
+    path("compras/solicitacoes/nova/", compras.solicitar, name="cmp_solicitar"),
+    path("compras/solicitacoes/cotar/", compras.para_cotacao, name="cmp_para_cotacao"),
+    path("compras/solicitacoes/<int:pk>/acao/", compras.sol_acao, name="cmp_sol_acao"),
+    path("compras/cotacoes/", compras.cotacoes, name="cmp_cotacoes"),
+    path("compras/cotacoes/nova/", compras.cotacao_nova, name="cmp_cotacao_nova"),
+    path("compras/cotacoes/<int:pk>/", compras.cotacao, name="cmp_cotacao"),
+    path("compras/cotacoes/<int:pk>/documento/<int:fornecedor_pk>/", compras.pedido_cotacao_doc, name="cmp_cotacao_doc"),
+    path("compras/cotacoes/<int:pk>/ler/", compras.ler_cotacao, name="cmp_ler_cotacao"),
+    path("compras/cotacoes/leitura/<int:pk>/", compras.conferir_leitura, name="cmp_leitura"),
+    path("compras/aprovacao/", compras.aprovacao, name="cmp_aprovacao"),
+    path("compras/aprovacao/<int:pk>/", compras.aprovar, name="cmp_aprovar"),
+    path("compras/pedidos/", compras.pedidos, name="cmp_pedidos"),
+    path("compras/pedidos/<int:pk>/", compras.pedido, name="cmp_pedido"),
+    path("compras/pedidos/<int:pk>/documento/", compras.pedido_doc, name="cmp_pedido_doc"),
+    path("compras/fornecedores/", compras.fornecedores, name="cmp_fornecedores"),
+    path("almoxarifado/", alm.estoque, name="alm_estoque"),
+    path("almoxarifado/item/novo/", alm.item_form, name="alm_item_novo"),
+    path("almoxarifado/item/<int:pk>/", alm.item_form, name="alm_item"),
+    path("almoxarifado/movimentar/", alm.movimentar, name="alm_movimentar"),
+    path("almoxarifado/entregas/", alm.entregas, name="alm_entregas"),
+    path("almoxarifado/entregas/<int:sol_pk>/", alm.entregar, name="alm_entregar"),
+    path("almoxarifado/movimentos/", alm.movimentos, name="alm_movimentos"),
+    path("almoxarifado/inventario/", alm.inventario, name="alm_inventario"),
     path("saude/", lambda r: HttpResponse("ok"), name="saude"),
 ]

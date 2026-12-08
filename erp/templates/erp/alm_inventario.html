@@ -1,0 +1,9 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p class="helptext">Conte cada item e digite a quantidade contada. Deixe em branco o que não contou. A diferença vira um ajuste de inventário (sobra fica sinalizada).</p>
+<form method="post" class="card">{% csrf_token %}
+<div class="tabela"><table><tr><th>Item</th><th>Local</th><th class="n">Saldo no sistema</th><th>Contado</th></tr>
+{% for i in itens %}<tr><td>{{ i.descricao }}</td><td>{{ i.local }}</td><td class="n">{{ i.saldo|num:2 }} {{ i.unidade }}</td><td><input name="c{{ i.pk }}" size="7"></td></tr>
+{% empty %}<tr><td colspan="4">Nenhum item cadastrado.</td></tr>{% endfor %}</table></div>
+<div class="filtros"><label>Observação<input name="motivo" value="Inventário {% now 'm/Y' %}"></label><button class="btn">Gravar inventário</button></div></form>
+{% endblock %}

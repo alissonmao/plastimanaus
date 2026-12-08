@@ -829,3 +829,216 @@ class HistoricoVenda(models.Model):
     class Meta:
         db_table = "historico_vendas"
         ordering = ["-quando"]
+
+
+# ===================================================================== Compras e almoxarifado (só no ERP)
+CAT_ITEM = [("pecas", "Peças e manutenção"), ("epi", "EPI"), ("limpeza", "Limpeza"), ("escritorio", "Escritório"), ("informatica", "Informática"),
+            ("ferramentas", "Ferramentas"), ("embalagem", "Embalagem"), ("insumo", "Insumo da produção"), ("outros", "Outros")]
+SIT_SOL = [("aberta", "Aberta"), ("cotacao", "Em cotação"), ("comprada", "Comprada"), ("retirada", "Separada no almoxarifado"),
+           ("entregue", "Entregue"), ("confirmada", "Recebida por quem pediu"), ("cancelada", "Cancelada")]
+SIT_COT = [("aberta", "Aberta"), ("aprovacao", "Esperando aprovação"), ("aprovada", "Aprovada"), ("devolvida", "Devolvida"), ("cancelada", "Cancelada")]
+SIT_PC = [("aprovado", "Aprovado"), ("enviado", "Enviado ao fornecedor"), ("parcial", "Recebido em parte"), ("recebido", "Recebido"),
+          ("cancelado", "Cancelado")]
+TIPO_MOV = [("entrada", "Entrada"), ("saida", "Saída"), ("devolucao", "Devolução"), ("ajuste", "Ajuste de inventário")]
+
+
+class Fornecedor(models.Model):
+    nome = models.CharField(max_length=200)
+    cnpj = models.CharField("CNPJ/CPF", max_length=30, blank=True, db_index=True)
+    contato = models.CharField(max_length=120, blank=True)
+    telefone = models.CharField(max_length=40, blank=True)
+    email = models.CharField("e-mail", max_length=200, blank=True)
+    cidade = models.CharField(max_length=120, blank=True)
+    categorias = models.CharField("o que fornece", max_length=200, blank=True)
+    observacao = models.TextField("observação", blank=True)
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "fornecedores"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class ItemEstoque(models.Model):
+    """Item de uso e consumo controlado pelo almoxarifado (peças, EPI, limpeza...)."""
+    codigo = models.CharField("código", max_length=40, blank=True)
+    descricao = models.CharField("descrição", max_length=200)
+    unidade = models.CharField(max_length=10, default="un")
+    categoria = models.CharField(max_length=20, choices=CAT_ITEM, default="outros")
+    estoque_minimo = models.DecimalField("estoque mínimo", max_digits=12, decimal_places=3, default=0)
+    local = models.CharField("onde fica guardado", max_length=120, blank=True)
+    codigo_fabricante = models.CharField("código do fabricante", max_length=80, blank=True)
+    retirada_direta = models.BooleanField("sai direto do estoque", default=False,
+                                          help_text="Com saldo, a solicitação vai direto para o almoxarifado separar, sem passar pelo comprador.")
+    maquinas = models.ManyToManyField(Maquina, blank=True, verbose_name="serve nas máquinas")
+    custo_medio = models.DecimalField("custo médio", max_digits=14, decimal_places=4, default=0)
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "almox_itens"
+        ordering = ["descricao"]
+
+    def __str__(self):
+        return self.descricao
+
+
+class Solicitacao(models.Model):
+    numero = models.PositiveIntegerField("número", unique=True)
+    solicitante = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    setor = models.CharField(max_length=80, blank=True)
+    data = models.DateField(auto_now_add=True)
+    necessidade = models.DateField("precisa até", null=True, blank=True)
+    justificativa = models.TextField(blank=True)
+    situacao = models.CharField("situação", max_length=12, choices=SIT_SOL, default="aberta", db_index=True)
+    entregue_em = models.DateTimeField(null=True, blank=True)
+    confirmada_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "compras_solicitacoes"
+        ordering = ["-numero"]
+
+
+class SolicitacaoItem(models.Model):
+    solicitacao = models.ForeignKey(Solicitacao, on_delete=models.CASCADE, related_name="itens")
+    item = models.ForeignKey(ItemEstoque, on_delete=models.SET_NULL, null=True, blank=True)
+    descricao = models.CharField("descrição", max_length=200)
+    unidade = models.CharField(max_length=10, default="un")
+    quantidade = models.DecimalField(max_digits=12, decimal_places=3)
+    servico = models.BooleanField("é serviço", default=False)
+
+    class Meta:
+        db_table = "compras_solicitacao_itens"
+
+
+class Cotacao(models.Model):
+    numero = models.PositiveIntegerField("número", unique=True)
+    titulo = models.CharField("título", max_length=200, blank=True)
+    data = models.DateField(auto_now_add=True)
+    situacao = models.CharField("situação", max_length=12, choices=SIT_COT, default="aberta", db_index=True)
+    criada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    fornecedores = models.ManyToManyField(Fornecedor, blank=True, related_name="cotacoes")
+    obs_aprovacao = models.CharField("observação da aprovação", max_length=300, blank=True)
+    aprovada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    aprovada_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "compras_cotacoes"
+        ordering = ["-numero"]
+
+
+class CotacaoItem(models.Model):
+    cotacao = models.ForeignKey(Cotacao, on_delete=models.CASCADE, related_name="itens")
+    item = models.ForeignKey(ItemEstoque, on_delete=models.SET_NULL, null=True, blank=True)
+    solicitacao_item = models.ForeignKey(SolicitacaoItem, on_delete=models.SET_NULL, null=True, blank=True)
+    descricao = models.CharField("descrição", max_length=200)
+    unidade = models.CharField(max_length=10, default="un")
+    quantidade = models.DecimalField(max_digits=12, decimal_places=3)
+    escolhido = models.ForeignKey(Fornecedor, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        db_table = "compras_cotacao_itens"
+        ordering = ["id"]
+
+
+class CotacaoPreco(models.Model):
+    item = models.ForeignKey(CotacaoItem, on_delete=models.CASCADE, related_name="precos")
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.CASCADE)
+    preco = models.DecimalField("preço unitário", max_digits=14, decimal_places=4)
+    prazo_dias = models.PositiveIntegerField("prazo (dias)", null=True, blank=True)
+    condicao = models.CharField("condição de pagamento", max_length=120, blank=True)
+    origem = models.CharField(max_length=20, default="digitado")
+
+    class Meta:
+        db_table = "compras_cotacao_precos"
+        constraints = [models.UniqueConstraint(fields=["item", "fornecedor"], name="cot_item_fornecedor")]
+
+
+class CotacaoLeitura(models.Model):
+    """Resposta do fornecedor (PDF, foto ou planilha) lida pela IA, para conferir antes de gravar os preços."""
+    cotacao = models.ForeignKey(Cotacao, on_delete=models.CASCADE, related_name="leituras")
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.CASCADE)
+    arquivo = models.CharField(max_length=200)
+    status = models.CharField(max_length=12, default="lendo")  # lendo | lido | erro | importado
+    resultado = models.JSONField(default=dict, blank=True)
+    erro = models.CharField(max_length=300, blank=True)
+    em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "compras_cotacao_leituras"
+        ordering = ["-em"]
+
+
+class PedidoCompra(models.Model):
+    numero = models.PositiveIntegerField("número", unique=True)
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.PROTECT)
+    cotacao = models.ForeignKey(Cotacao, on_delete=models.SET_NULL, null=True, blank=True, related_name="pedidos")
+    data = models.DateField(auto_now_add=True)
+    previsao = models.DateField("previsão de entrega", null=True, blank=True)
+    condicao = models.CharField("condição de pagamento", max_length=120, blank=True)
+    observacao = models.TextField("observação", blank=True)
+    situacao = models.CharField("situação", max_length=12, choices=SIT_PC, default="aprovado", db_index=True)
+    aprovado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    enviado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "compras_pedidos"
+        ordering = ["-numero"]
+
+    @property
+    def total(self):
+        return sum((i.total for i in self.itens.all()), Decimal(0))
+
+
+class PedidoCompraItem(models.Model):
+    pedido = models.ForeignKey(PedidoCompra, on_delete=models.CASCADE, related_name="itens")
+    cotacao_item = models.ForeignKey(CotacaoItem, on_delete=models.SET_NULL, null=True, blank=True)
+    item = models.ForeignKey(ItemEstoque, on_delete=models.SET_NULL, null=True, blank=True)
+    descricao = models.CharField("descrição", max_length=200)
+    unidade = models.CharField(max_length=10, default="un")
+    quantidade = models.DecimalField(max_digits=12, decimal_places=3)
+    preco = models.DecimalField("preço unitário", max_digits=14, decimal_places=4)
+    recebido = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+
+    class Meta:
+        db_table = "compras_pedido_itens"
+        ordering = ["id"]
+
+    @property
+    def total(self):
+        return self.quantidade * self.preco
+
+
+class MovimentoAlmox(models.Model):
+    item = models.ForeignKey(ItemEstoque, on_delete=models.PROTECT, related_name="movimentos")
+    tipo = models.CharField(max_length=10, choices=TIPO_MOV)
+    quantidade = models.DecimalField(max_digits=12, decimal_places=3, help_text="Positiva entra, negativa sai.")
+    custo_unit = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
+    data = models.DateField(default=date.today, db_index=True)
+    pessoa = models.CharField("quem pegou / entregou", max_length=120, blank=True)
+    setor = models.CharField(max_length=80, blank=True)
+    maquina = models.ForeignKey(Maquina, on_delete=models.SET_NULL, null=True, blank=True)
+    solicitacao = models.ForeignKey(Solicitacao, on_delete=models.SET_NULL, null=True, blank=True)
+    pedido = models.ForeignKey(PedidoCompra, on_delete=models.SET_NULL, null=True, blank=True)
+    nota_fiscal = models.CharField(max_length=40, blank=True)
+    motivo = models.CharField(max_length=200, blank=True)
+    sem_pedido = models.BooleanField(default=False)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "almox_movimentos"
+        ordering = ["-em"]
+
+
+class ReservaAlmox(models.Model):
+    """O que chegou (ou já estava no estoque) para uma solicitação fica separado para quem pediu até a entrega."""
+    item = models.ForeignKey(ItemEstoque, on_delete=models.CASCADE, related_name="reservas")
+    solicitacao = models.ForeignKey(Solicitacao, on_delete=models.CASCADE, related_name="reservas")
+    quantidade = models.DecimalField(max_digits=12, decimal_places=3)
+    aberta = models.BooleanField(default=True, db_index=True)
+    em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "almox_reservas"

@@ -1,0 +1,11 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p class="helptext">O que já está separado (chegou da compra ou saiu do estoque) para quem pediu. Ao entregar, a baixa sai do estoque; quem pediu confirma depois.</p>
+{% for sol, rs in grupos %}<div class="card"><h3>Solicitação {{ sol.numero }} · {{ sol.solicitante.get_full_name|default:sol.solicitante.username }}{% if sol.setor %} · {{ sol.setor }}{% endif %}</h3>
+<div class="tabela"><table><tr><th>Item</th><th class="n">Quantidade</th><th>Onde fica</th><th>Separado em</th></tr>
+{% for r in rs %}<tr><td>{{ r.item.descricao }}</td><td class="n">{{ r.quantidade|num:2 }} {{ r.item.unidade }}</td><td>{{ r.item.local }}</td><td>{{ r.em|date:"d/m H:i" }}</td></tr>{% endfor %}</table></div>
+<form method="post" action="{% url 'alm_entregar' sol.pk %}" class="filtros">{% csrf_token %}<label>Entregue para<input name="pessoa" placeholder="{{ sol.solicitante.get_full_name|default:sol.solicitante.username }}"></label><button class="btn">Entregar e dar baixa</button></form></div>
+{% empty %}<div class="card">Nada separado para entregar.</div>{% endfor %}
+{% if confirmar %}<div class="card"><h3>Entregues, esperando quem pediu confirmar</h3><div class="tabela"><table><tr><th>Nº</th><th>Quem pediu</th><th>Entregue em</th></tr>
+{% for s in confirmar %}<tr><td>{{ s.numero }}</td><td>{{ s.solicitante.get_full_name|default:s.solicitante.username }}</td><td>{{ s.entregue_em|date:"d/m/Y H:i" }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+{% endblock %}

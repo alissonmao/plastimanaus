@@ -1,0 +1,16 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p><span class="st {% if pc.situacao == 'recebido' %}ok{% elif pc.situacao == 'cancelado' %}neg{% else %}warn{% endif %}">{{ pc.get_situacao_display }}</span>
+<b>{{ pc.fornecedor.nome }}</b> · emitido {{ pc.data|date:"d/m/Y" }}{% if pc.cotacao %} · <a href="{% url 'cmp_cotacao' pc.cotacao.pk %}">cotação {{ pc.cotacao.numero }}</a>{% endif %}{% if pc.condicao %} · {{ pc.condicao }}{% endif %}
+· <a class="btn sec" target="_blank" href="{% url 'cmp_pedido_doc' pc.pk %}">Documento / PDF</a></p>
+<form method="post" class="card">{% csrf_token %}
+<div class="tabela"><table><tr><th>Item</th><th class="n">Pedido</th><th class="n">Preço</th><th class="n">Total</th><th class="n">Recebido</th>{% if pc.situacao in "aprovado enviado parcial" %}<th>Receber agora</th>{% endif %}</tr>
+{% for i in itens %}<tr><td>{{ i.descricao }}{% if not i.item %} <span class="helptext">(fora do almoxarifado)</span>{% endif %}</td><td class="n">{{ i.quantidade|num:2 }} {{ i.unidade }}</td><td class="n">{{ i.preco|brl }}</td><td class="n">{{ i.total|brl }}</td><td class="n">{{ i.recebido|num:2 }}</td>
+{% if pc.situacao in "aprovado enviado parcial" %}<td>{% if i.recebido < i.quantidade %}<input name="r_{{ i.pk }}" size="7" placeholder="{{ i.quantidade|num:2 }}">{% endif %}</td>{% endif %}</tr>{% endfor %}
+<tr><td colspan="3"><b>Total</b></td><td class="n"><b>{{ pc.total|brl }}</b></td><td></td>{% if pc.situacao in "aprovado enviado parcial" %}<td></td>{% endif %}</tr></table></div>
+{% if pc.situacao in "aprovado enviado parcial" %}<div class="filtros"><label>Nota fiscal<input name="nota_fiscal" size="10"></label><button class="btn" name="acao" value="receber">Gravar recebimento</button>
+{% if pc.situacao == 'aprovado' %}<button class="btn sec" name="acao" value="enviado">Marcar como enviado ao fornecedor</button>{% endif %}
+<label>Previsão<input type="date" name="previsao" value="{{ pc.previsao|date:'Y-m-d' }}"></label><button class="btn sec" name="acao" value="previsao">Atualizar previsão</button>
+{% if pc.situacao != 'parcial' %}<button class="btn sec" name="acao" value="cancelar" onclick="return confirm('Cancelar o pedido de compra?')">Cancelar pedido</button>{% endif %}</div>{% endif %}
+</form>
+{% endblock %}

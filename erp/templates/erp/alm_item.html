@@ -1,0 +1,19 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<form method="post" class="card" style="max-width:720px">{% csrf_token %}
+<div class="filtros" style="flex-wrap:wrap">
+<label>Código<input name="codigo" value="{{ it.codigo }}"></label>
+<label style="flex:1">Descrição<input name="descricao" value="{{ it.descricao }}" required></label>
+<label>Unidade<input name="unidade" value="{{ it.unidade|default:'un' }}" size="5"></label>
+<label>Categoria<select name="categoria">{% for k, v in CAT %}<option value="{{ k }}" {% if k == it.categoria %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>Estoque mínimo<input name="estoque_minimo" value="{{ it.estoque_minimo|default:'0' }}" size="7"></label>
+<label>Onde fica guardado<input name="local" value="{{ it.local }}"></label>
+<label>Código do fabricante<input name="codigo_fabricante" value="{{ it.codigo_fabricante }}"></label>
+{% if not it.pk %}<label>Saldo inicial<input name="saldo_inicial" size="7"></label><label>Custo unitário<input name="custo" size="7"></label>{% endif %}
+</div>
+<p><label><input type="checkbox" name="retirada_direta" {% if it.retirada_direta %}checked{% endif %}> Sai direto do estoque (com saldo, a solicitação vai direto para o almoxarifado, sem comprador)</label></p>
+{% if it.pk %}<p><label><input type="checkbox" name="ativo" {% if it.ativo %}checked{% endif %}> Ativo</label></p>{% endif %}
+{% if maquinas %}<p><b>Peça das máquinas</b> <span class="helptext">(marque onde a peça serve)</span><br>
+{% for m in maquinas %}<label style="display:inline-block;margin:2px 12px 2px 0"><input type="checkbox" name="maquinas" value="{{ m.pk }}" {% if m.pk in sel %}checked{% endif %}> {{ m.descricao }}</label>{% endfor %}</p>{% endif %}
+<button class="btn">Salvar</button> <a class="btn sec" href="{% url 'alm_estoque' %}">Voltar</a></form>
+{% endblock %}

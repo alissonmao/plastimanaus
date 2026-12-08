@@ -1,0 +1,13 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+{% for c in cots %}<form method="post" action="{% url 'cmp_aprovar' c.pk %}" class="card">{% csrf_token %}
+<h3><a href="{% url 'cmp_cotacao' c.pk %}">Cotação {{ c.numero }}</a> · {{ c.titulo }}</h3>
+<div class="tabela"><table><tr><th>Item</th><th class="n">Qtd.</th>{% for f in c.forns_g %}<th class="n">{{ f.nome|truncatechars:22 }}</th>{% endfor %}</tr>
+{% for it in c.itens_g %}<tr><td>{{ it.descricao }}</td><td class="n">{{ it.quantidade|num:2 }} {{ it.unidade }}</td>
+{% for f, p in it.linhas %}<td class="n">{% if p %}<label><input type="radio" name="f_{{ it.pk }}" value="{{ f.pk }}" {% if it.escolhido_id == f.pk %}checked{% endif %}> <span {% if p.preco == it.menor %}style="font-weight:700;color:#1a7f37"{% endif %}>{{ p.preco|brl }}</span></label>{% if p.prazo_dias %}<div class="helptext">{{ p.prazo_dias }} dias</div>{% endif %}{% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}
+<tr><td><b>Total por fornecedor</b></td><td></td>{% for f in c.forns_g %}<td class="n">{{ c.tot_g|get_item:f.pk|brl }}</td>{% endfor %}</tr></table></div>
+<p>Total com a escolha marcada: <b>{{ c.total_escolhido|brl }}</b> · Menor preço possível: {{ c.total_menor|brl }}</p>
+<div class="filtros"><label style="flex:1">Observação<input name="obs"></label><button class="btn" name="acao" value="aprovar">Aprovar e gerar pedidos de compra</button>
+<button class="btn sec" name="acao" value="devolver">Devolver ao comprador</button></div></form>
+{% empty %}<div class="card">Nenhuma cotação esperando aprovação.</div>{% endfor %}
+{% endblock %}

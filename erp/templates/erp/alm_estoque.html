@@ -1,0 +1,29 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="acoes" style="margin-bottom:10px"><a class="btn" href="{% url 'alm_item_novo' %}">+ Novo item</a> <a class="btn sec" href="{% url 'cmp_solicitacoes' %}">Pedir compra</a></div>
+<div class="kpis">
+  <div class="kpi"><small>Itens</small><b>{{ itens|length }}</b></div>
+  <div class="kpi"><small>Valor em estoque (custo médio)</small><b>{{ valor|brl }}</b></div>
+  <a class="kpi kpi-link" href="?so=abaixo"><small>Abaixo do mínimo</small><b class="{% if abaixo %}neg{% endif %}">{{ abaixo }}</b></a>
+</div>
+<form class="card filtros" method="get">
+  <label>Item, código ou local<input name="q" value="{{ q }}"></label>
+  <label>Categoria<select name="cat"><option value="">Todas</option>{% for k, v in CAT %}<option value="{{ k }}" {% if k == cat %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Mostrar<select name="so"><option value="">Todos</option><option value="abaixo" {% if so == 'abaixo' %}selected{% endif %}>Só abaixo do mínimo</option></select></label>
+  <button class="btn">Filtrar</button> <a class="btn sec" href="?{{ request.GET.urlencode }}&exportar=1">Exportar Excel</a></form>
+<div class="card"><div class="tabela"><table><tr><th>Código</th><th>Item</th><th>Categoria</th><th>Local</th><th class="n">Saldo</th><th class="n">Reservado</th><th class="n">Disponível</th><th class="n">Mínimo</th><th class="n">Custo médio</th><th>Máquinas</th></tr>
+{% for i in itens %}<tr><td>{{ i.codigo }}</td><td><a href="{% url 'alm_item' i.pk %}">{{ i.descricao }}</a>{% if i.retirada_direta %} <span class="st ok" title="Sai direto do estoque">direto</span>{% endif %}</td>
+<td>{{ i.get_categoria_display }}</td><td>{{ i.local }}</td><td class="n">{{ i.saldo|num:2 }} {{ i.unidade }}</td><td class="n">{{ i.reservado|num:2 }}</td>
+<td class="n">{% if i.abaixo %}<span class="st neg">{{ i.disp|num:2 }}</span>{% else %}{{ i.disp|num:2 }}{% endif %}</td><td class="n">{{ i.estoque_minimo|num:2 }}</td><td class="n">{{ i.custo_medio|brl }}</td>
+<td>{% for m in i.maquinas.all %}{{ m.descricao }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+{% empty %}<tr><td colspan="10">Nenhum item. Cadastre os itens de uso e consumo em "+ Novo item".</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h3>Movimentar sem solicitação</h3>
+<form method="post" action="{% url 'alm_movimentar' %}" class="filtros">{% csrf_token %}
+  <label>Tipo<select name="tipo"><option value="saida">Saída avulsa</option><option value="entrada">Entrada sem pedido</option><option value="devolucao">Devolução</option></select></label>
+  <label>Item<select name="item" required>{% for i in itens %}<option value="{{ i.pk }}">{{ i.descricao }} ({{ i.disp|num:2 }} {{ i.unidade }})</option>{% endfor %}</select></label>
+  <label>Quantidade<input name="quantidade" required size="6"></label>
+  <label>Pessoa<input name="pessoa"></label><label>Setor<input name="setor"></label>
+  <label>Máquina<select name="maquina"><option value="">—</option>{% for m in maquinas %}<option value="{{ m.pk }}">{{ m.descricao }}</option>{% endfor %}</select></label>
+  <label>Custo unit. (entrada)<input name="custo" size="7"></label><label>NF<input name="nota_fiscal" size="8"></label>
+  <label>Motivo (obrigatório na entrada)<input name="motivo"></label><button class="btn">Gravar</button></form></div>
+{% endblock %}
