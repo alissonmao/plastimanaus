@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from . import calculos as C
 from . import planilhas as P
-from .models import EstoqueOmie, MovEstoqueOmie, PedidoItemOmie, ProdutoOmie
+from .models import EstoqueOmie, MovEstoqueOmie, PedidoItemOmie, PedidoOmie, ProdutoOmie
 from .views import _data, mes_atual
 
 Z = Decimal(0)
@@ -223,7 +223,8 @@ def calcular_cobertura(hoje=None):
         if cod not in codigo and cod in prods:
             codigo[cod] = prods[cod].codigo
     em_pedidos = defaultdict(lambda: Z)
-    for c, qtd in PedidoItemOmie.objects.filter(pedido__etapa="50", pedido__faturado=False, pedido__cancelado=False,
+    atuais = PedidoOmie.objects.atuais(hoje).values("pk")  # pedidos com previsão de mais de 30 dias atrás não contam
+    for c, qtd in PedidoItemOmie.objects.filter(pedido__in=atuais, pedido__etapa="50", pedido__faturado=False, pedido__cancelado=False,
                                                  pedido__devolvido=False).values_list("codigo_produto", "quantidade"):
         em_pedidos[c] += qtd
     rows = []

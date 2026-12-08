@@ -417,7 +417,7 @@ def r_preco_baixo(ctx):
        "nota no Omie (Vendas → Pedidos → Faturar). Se o pedido não vai mais sair, cancele-o no Omie.",
        fonte="pedidos", link="fat_pedidos")
 def r_pedido_parado_faturar(ctx):
-    q = PedidoOmie.objects.filter(etapa="50", faturado=False, cancelado=False, devolvido=False)
+    q = PedidoOmie.objects.atuais(ctx.hoje).filter(etapa="50", faturado=False, cancelado=False, devolvido=False)
     if ctx.vendedor:
         q = q.filter(vendedor=ctx.vendedor)
     itens = []

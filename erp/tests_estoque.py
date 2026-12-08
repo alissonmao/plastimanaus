@@ -111,3 +111,23 @@ class EstoqueTest(TestCase):
         for u in ("/estoque/", "/estoque/movimentacoes/", "/estoque/produtos/", "/estoque/cobertura/"):
             self.assertIn("spreadsheetml", self.client.get(u + "?exportar=1")["Content-Type"])
         self.assertContains(self.client.get("/estoque/cobertura/"), "Posição de estoque")  # menu
+
+
+class PedidosAntigosTest(TestCase):
+    def setUp(self):
+        from datetime import date, timedelta
+        from django.contrib.auth.models import User
+        self.client.force_login(User.objects.create_superuser("adm30", "", "x"))
+        h = date.today()
+        for i, (prev, inc) in enumerate([(h + timedelta(days=2), h), (h - timedelta(days=10), h - timedelta(days=40)),
+                                         (h - timedelta(days=45), h - timedelta(days=60)), (None, h - timedelta(days=50))]):
+            PedidoOmie.objects.create(codigo=100 + i, numero=str(100 + i), cliente=f"CLI{i}", etapa="10", situacao="Proposta",
+                                      data_previsao=prev, data_inclusao=inc, valor_total=100)
+
+    def test_esconde_mais_de_30_dias(self):
+        self.assertEqual(sorted(PedidoOmie.objects.atuais().values_list("numero", flat=True)), ["100", "101"])
+        r = self.client.get("/faturamento/pedidos/")
+        self.assertEqual(r.context["n"], 2)
+        self.assertEqual(r.context["n_antigos"], 2)
+        self.assertEqual(self.client.get("/faturamento/pedidos/?q=cli2").context["n"], 1)  # busca acha o antigo
+        self.assertEqual(self.client.get("/faturamento/pedidos/?de=2000-01-01").context["n"], 3)  # filtro de data mostra (sem previsão fica fora do filtro de previsão)

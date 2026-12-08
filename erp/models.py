@@ -426,6 +426,19 @@ class Favorito(models.Model):
         constraints = [models.UniqueConstraint(fields=["usuario", "url"], name="favorito_unico")]
 
 
+DIAS_PEDIDO_ATUAL = 30
+
+
+class PedidosAtuais(models.QuerySet):
+    def atuais(self, hoje=None):
+        """Pedidos que contam nas telas e nos painéis: previsão (ou inclusão, se não houver previsão) nos últimos 30 dias ou no futuro.
+        Os mais antigos só aparecem quando alguém filtra por data ou busca o pedido/cliente."""
+        from datetime import date, timedelta
+        lim = (hoje or date.today()) - timedelta(days=DIAS_PEDIDO_ATUAL)
+        return self.filter(models.Q(data_previsao__gte=lim) | models.Q(data_previsao=None, data_inclusao__gte=lim)
+                           | models.Q(data_previsao=None, data_inclusao=None))  # sem data: não dá para saber a idade
+
+
 class PedidoOmie(models.Model):
     """Pedido de venda do Omie (só leitura; atualizado de hora em hora)."""
     codigo = models.BigIntegerField("código Omie", unique=True)
@@ -450,6 +463,8 @@ class PedidoOmie(models.Model):
     observacao = models.TextField(blank=True)
     sincronizado_em = models.DateTimeField(auto_now=True)
 
+
+    objects = PedidosAtuais.as_manager()
     class Meta:
         db_table = "pedido_omie"
         ordering = ["-data_previsao", "-numero"]

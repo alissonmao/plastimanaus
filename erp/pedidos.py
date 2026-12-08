@@ -1,13 +1,13 @@
 """Faturamento → Pedidos (Omie): cópia só leitura dos pedidos de venda, atualizada de hora em hora."""
 from decimal import Decimal
 
-from django.db.models import Max, Q
+from django.db.models import Max
 from django.shortcuts import render
 from django.utils import timezone
 
 from . import calculos as C
 from . import planilhas as P
-from .models import PedidoOmie
+from .models import DIAS_PEDIDO_ATUAL, PedidoOmie
 from .views import _data, lista_get
 
 COLS = [("numero", "Pedido"), ("data_previsao", "Previsão"), ("data_inclusao", "Incluído em"), ("cliente", "Cliente"),
@@ -23,10 +23,13 @@ def em_aberto(p):
 
 
 def lista(request):
-    todos = list(PedidoOmie.objects.all())
     de, ate = _data(request.GET.get("de"), None), _data(request.GET.get("ate"), None)
     sit_sel, vend = lista_get(request, "sit"), request.GET.get("vendedor", "")
     q = request.GET.get("q", "").strip().lower()
+    # Pedidos com previsão de mais de 30 dias atrás ficam fora da lista e dos totais; aparecem ao filtrar por data ou buscar
+    antigos_visiveis = bool(de or ate or q)
+    todos = list(PedidoOmie.objects.all() if antigos_visiveis else PedidoOmie.objects.atuais())
+    n_antigos = 0 if antigos_visiveis else PedidoOmie.objects.count() - len(todos)
     rows = [p for p in todos
             if (not de or (p.data_previsao and p.data_previsao >= de)) and (not ate or (p.data_previsao and p.data_previsao <= ate))
             and (not sit_sel or p.situacao in sit_sel) and (not vend or p.vendedor == vend)
@@ -76,6 +79,7 @@ def lista(request):
         detalhe = PedidoOmie.objects.filter(codigo=int(cod)).prefetch_related("itens").first()
     sinc = PedidoOmie.objects.aggregate(d=Max("sincronizado_em"))["d"]
     return render(request, "erp/pedidos.html", dict(
+        n_antigos=n_antigos, dias_atual=DIAS_PEDIDO_ATUAL,
         titulo="Pedidos (Omie)", pedidos=rows[(pag - 1) * POR_PAGINA: pag * POR_PAGINA], n=len(rows), total=len(todos),
         kpi=kpi, cab=cab, pag=pag, paginas=paginas, qs_pag=f"{base}&ord={ordem}&asc={'1' if asc else '0'}", qs_base=base,
         de=de, ate=ate, sit_sel=sit_sel, vend=vend, q=request.GET.get("q", ""), detalhe=detalhe, hoje=hoje,

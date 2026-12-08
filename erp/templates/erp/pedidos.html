@@ -24,6 +24,7 @@
   <tr><td colspan="6"><b>Total do pedido</b>{% if detalhe.valor_descontos %} (descontos {{ detalhe.valor_descontos|brl }}){% endif %}</td><td class="n"><b>{{ detalhe.valor_total|brl }}</b></td></tr></table></div>
   <p class="sub">Parcelas: {{ detalhe.parcelas|default:"—" }} · Peso líquido: {{ detalhe.peso_liquido|num:1 }} kg{% if detalhe.observacao %} · Obs.: {{ detalhe.observacao }}{% endif %}</p></div>{% endif %}
 <div class="card"><h2>Pedidos · {{ n }}{% if n != total %} de {{ total }}{% endif %}</h2>
+{% if n_antigos %}<p class="helptext">{{ n_antigos }} pedido(s) com previsão de mais de {{ dias_atual }} dias atrás não aparecem nem entram nos totais. Para vê-los, filtre por data ou busque o cliente ou o número do pedido.</p>{% endif %}
   <div class="tabela" style="max-height:65vh"><table><tr>{% for c in cab %}<th class="{% if c.num %}n{% endif %}"><a class="ord" href="{{ c.url }}">{{ c.t }} {{ c.seta }}</a></th>{% endfor %}</tr>
   {% for p in pedidos %}<tr class="clic" onclick="location='?{{ qs_pag }}&p={{ pag }}&pedido={{ p.codigo }}#pedido'">
     <td><a href="?{{ qs_pag }}&p={{ pag }}&pedido={{ p.codigo }}#pedido">{{ p.numero }}</a></td><td class="{% if not p.faturado and not p.cancelado and p.data_previsao and p.data_previsao < hoje %}neg{% endif %}">{{ p.data_previsao|date:"d/m/Y"|default:"—" }}</td>
