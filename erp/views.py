@@ -629,7 +629,6 @@ def omie_view(request):
     import sys
 
     from django.conf import settings as cfg
-    from django.utils import timezone
 
     from . import omie
     from .models import SincronizacaoOmie
@@ -641,7 +640,7 @@ def omie_view(request):
         so = request.POST.get("so", "")
         if not omie.configurado():
             messages.error(request, "Chaves do Omie não configuradas no servidor.")
-        elif SincronizacaoOmie.objects.filter(status="rodando", inicio__gte=timezone.now() - timedelta(hours=1)).exists():
+        elif omie.em_andamento():
             messages.error(request, "Já existe uma sincronização em andamento.")
         else:
             reg = SincronizacaoOmie.objects.create(de=min(de, ate), ate=max(de, ate), usuario=request.user.username)
@@ -650,6 +649,7 @@ def omie_view(request):
             subprocess.Popen(cmd, cwd=cfg.BASE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             messages.success(request, "Sincronização iniciada. Atualize a página em alguns minutos.")
         return redirect("omie")
+    omie.marcar_interrompidas()
     ultimas = SincronizacaoOmie.objects.all()[:20]
     return render(request, "erp/omie.html", dict(titulo="Integração Omie", configurado=omie.configurado(),
                                                  de=de_pad, ate=hoje, ultimas=ultimas,

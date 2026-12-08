@@ -34,7 +34,7 @@ class Command(BaseCommand):
         if registro:
             reg = SincronizacaoOmie.objects.get(pk=registro)
         else:
-            if SincronizacaoOmie.objects.filter(status="rodando", inicio__gte=timezone.now() - timedelta(hours=1)).exists():
+            if omie.em_andamento():
                 raise CommandError("Já existe uma sincronização em andamento")
             reg = SincronizacaoOmie.objects.create(de=de, ate=ate, usuario=usuario)
         try:

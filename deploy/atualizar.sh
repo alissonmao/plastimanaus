@@ -15,8 +15,10 @@ cp deploy/omie-sync.service deploy/omie-sync.timer deploy/secretaria-rotinas.ser
 systemctl daemon-reload
 # Rotinas da Secretaria (lembretes, agenda, triagem, briefing): sempre ligadas; sem WhatsApp os avisos só ficam registrados
 systemctl enable --now secretaria-rotinas.timer >/dev/null 2>&1 || true
-# Auditoria Omie: lê só Entradas e Saídas de hora em hora (7h–19h); o faturamento segue manual
+# Auditoria Omie: lê só Entradas e Saídas de hora em hora (7h–19h)
 systemctl enable --now omie-auditoria.timer >/dev/null 2>&1 || true
+# Sincronização completa (inclui o Faturamento) às 6h, 12h30 e 18h30
+systemctl enable --now omie-sync.timer >/dev/null 2>&1 || true
 # Publicação automática: o servidor confere o GitHub a cada 5 minutos e publica sozinho o que for enviado para main
 systemctl enable --now plastimanaus-autopublicar.timer >/dev/null 2>&1 || true
 # Angel instalado? Reinstala a habilidade e a configuração a cada publicação

@@ -39,6 +39,21 @@ def chaves() -> tuple[str, str]:
     return config.obter("OMIE_APP_KEY"), config.obter("OMIE_APP_SECRET")
 
 
+def marcar_interrompidas(minutos=45):
+    """Sincronização que ficou "rodando" além do normal morreu (reinício do sistema, queda): marca como erro para não travar as próximas."""
+    from django.utils import timezone
+
+    from .models import SincronizacaoOmie
+    return SincronizacaoOmie.objects.filter(status="rodando", inicio__lt=timezone.now() - timedelta(minutes=minutos)).update(
+        status="erro", fim=timezone.now(), mensagem="Interrompida antes de terminar (o sistema foi reiniciado ou o processo caiu). Rode de novo.")
+
+
+def em_andamento() -> bool:
+    from .models import SincronizacaoOmie
+    marcar_interrompidas()
+    return SincronizacaoOmie.objects.filter(status="rodando").exists()
+
+
 def configurado() -> bool:
     return all(chaves())
 

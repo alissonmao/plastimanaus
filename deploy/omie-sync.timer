@@ -1,8 +1,10 @@
 [Unit]
-Description=Roda a sincronização com o Omie todo dia às 6h
+Description=Sincronização completa com o Omie (faturamento, entradas e saídas, saldos, pedidos, estoque) às 6h, 12h30 e 18h30
 
 [Timer]
 OnCalendar=*-*-* 06:00:00 America/Manaus
+OnCalendar=*-*-* 12:30:00 America/Manaus
+OnCalendar=*-*-* 18:30:00 America/Manaus
 Persistent=true
 
 [Install]
