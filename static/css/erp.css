@@ -226,3 +226,4 @@ a.dre-v{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)
 .abas-tela{margin:-4px 0 14px}main.lv .abas-tela{margin:0 0 12px}
 .hoje-area{font-size:15px;margin:6px 0 8px;color:var(--muted)}.hoje-item{padding:7px 0;border-bottom:1px solid var(--border)}.hoje-item:last-child{border-bottom:0}.tg{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600}.tg.critico{background:#fde7e7;color:#b42318}.tg.atencao{background:#fff4e0;color:#b26a00}
 @media print{.side,.abas-tela,.nao-imprimir,#angel-fab,h1 .fav{display:none!important}main{padding:0}.card{break-inside:avoid;border:0}}
+.st{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;background:#eef0f2;color:#475467;white-space:nowrap}.st.ok{background:#e7f6ec;color:#1d7a3e}.st.warn{background:#fff4e0;color:#b26a00}.st.neg{background:#fde7e7;color:#b42318}

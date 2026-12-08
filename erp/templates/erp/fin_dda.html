@@ -1,0 +1,33 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="grid g2">
+<form class="card" method="post" action="{% url 'fin_dda_importar' %}" enctype="multipart/form-data">{% csrf_token %}
+  <h2>Importar boletos do DDA</h2><p class="sub">No Itaú: DDA → Consulta Boletos Recebidos → exportar em Excel (.xlsx). Importar de novo atualiza os boletos e soma os novos.</p>
+  <input type="file" name="arquivo" accept=".xlsx" required> <button class="btn">Importar</button>
+  {% if ultima %}<p class="helptext">Última importação: {{ ultima.quando|date:"d/m/Y H:i" }} · {{ ultima.n }} boletos ({{ ultima.novos }} novos){% if proprios %} · {{ proprios }} boletos nossos contra clientes ficam fora{% endif %}</p>{% endif %}</form>
+<div class="card"><h2>Situação dos boletos</h2><table>{% for k, rot, n in por_sit %}<tr><td><a href="?aba=todos&sit={{ k }}">{{ rot }}</a></td><td class="n">{{ n }}</td></tr>{% empty %}<tr><td>Nenhum boleto importado.</td></tr>{% endfor %}</table>
+{% if pendentes %}<p><a class="btn" href="?aba=todos&sit=pendentes">Ver os {{ pendentes }} que pedem ação</a></p>{% endif %}</div>
+</div>
+<nav class="tabs">{% for k, rot in ABAS.items %}<a href="?aba={{ k }}" class="{% if aba == k %}on{% endif %}">{{ rot }} <b>{{ cont|get_item:k }}</b></a>{% endfor %}</nav>
+<form class="card filtros" method="get"><input type="hidden" name="aba" value="{{ aba }}"><label>Beneficiário, CNPJ ou documento<input name="q" value="{{ q }}"></label>
+<label>Situação<select name="sit"><option value="">Todas</option><option value="pendentes" {% if sit == 'pendentes' %}selected{% endif %}>Pedem ação</option>{% for k, v in SIT.items %}<option value="{{ k }}" {% if sit == k %}selected{% endif %}>{{ v.0 }}</option>{% endfor %}</select></label><button class="btn">Filtrar</button></form>
+<div class="card"><h2>Boletos · {{ lista|length }} · {{ total|brl }}</h2><div class="tabela"><table>
+<tr><th>Vencimento</th><th>Beneficiário</th><th>CNPJ</th><th>Documento</th><th class="n">Valor</th><th>Situação</th><th>No Omie</th><th></th></tr>
+{% for b in lista %}<tr><td>{{ b.venc|date:"d/m/Y" }}{% if b.venc < hoje %} <span class="st neg">vencido</span>{% endif %}</td><td>{{ b.beneficiario|truncatechars:34 }}</td><td>{{ b.cnpj_fmt }}</td><td>{{ b.doc }}</td><td class="n">{{ b.valor|brl }}</td>
+<td><span class="st {{ b.sit_cls }}">{{ b.sit_rot }}</span>{% if b.dif %}<br><small class="neg">diferença {{ b.dif|brl }}</small>{% endif %}{% if b.nn_motivo %}<br><small>{{ MOTIVOS|get_item:b.nn_motivo }}</small>{% endif %}</td>
+<td class="sub">{% if b.lanc %}<a href="{% url 'fin_titulo' b.lanc.pk %}">{{ b.lanc.fornecedor|truncatechars:28 }} · {{ b.lanc.vencimento|date:"d/m" }} · {{ b.lanc.valor_conta|brl|cut:"-" }}</a>{% endif %}</td>
+<td><details><summary class="btn sec">Ações</summary><div style="display:flex;flex-direction:column;gap:6px;padding:6px 0;min-width:240px">
+{% if b.linha %}<small>Linha digitável: <code>{{ b.linha }}</code></small>{% endif %}
+<form method="post" action="{% url 'fin_dda_acao' b.pk %}">{% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+{% if b.conferido_em %}<input type="hidden" name="acao" value="desconferir"><button class="btn sec">Desfazer conferido</button>{% else %}<input type="hidden" name="acao" value="conferir"><input name="obs" placeholder="observação"> <button class="btn sec">Conferido</button>{% endif %}</form>
+<form method="post" action="{% url 'fin_dda_acao' b.pk %}">{% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+{% if b.nn_em %}<input type="hidden" name="acao" value="e_nosso"><button class="btn sec">É nosso</button>{% else %}<input type="hidden" name="acao" value="nao_nosso">
+<select name="motivo">{% for k, v in MOTIVOS.items %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><input name="obs" placeholder="observação"><label class="chk"><input type="checkbox" name="sempre"> sempre para este CNPJ</label><button class="btn sec">Não é nosso</button>{% endif %}</form>
+</div></details></td></tr>
+{% empty %}<tr><td colspan="8">Nenhum boleto nesta aba.</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h2>Contas a pagar por boleto sem boleto no DDA ({{ sem_boleto|length }})</h2>
+<p class="sub">Em aberto no Omie, vencendo nas datas da planilha, e nenhum boleto do DDA bateu. O fornecedor pode não ter registrado o boleto ou ele está em outro banco.</p>
+<div class="tabela" style="max-height:360px"><table><tr><th>Vencimento</th><th>Fornecedor</th><th>Documento</th><th class="n">Em aberto</th></tr>
+{% for t in sem_boleto %}<tr><td>{{ t.vencimento|date:"d/m/Y" }}</td><td><a href="{% url 'fin_titulo' t.pk %}">{{ t.fornecedor|truncatechars:40 }}</a></td><td>{{ t.numero_documento|default:"" }}</td><td class="n">{{ t.saldo_aberto|brl }}</td></tr>
+{% empty %}<tr><td colspan="4">Nada pendente.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

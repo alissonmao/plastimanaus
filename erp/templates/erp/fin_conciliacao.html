@@ -1,0 +1,37 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="grid g2">
+<form class="card" method="post" action="{% url 'fin_conciliacao_importar' %}" enctype="multipart/form-data">{% csrf_token %}
+  <h2>Importar extrato</h2><p class="sub">Arquivo OFX do Itaú, Bradesco ou Santander (pode mandar vários de uma vez). Reimportar o mesmo período não perde o que já foi conferido.</p>
+  <input type="file" name="arquivo" accept=".ofx,.OFX" multiple required> <button class="btn">Importar</button></form>
+<div class="card"><h2>Últimas importações</h2><table>{% for a in arquivos %}<tr><td>{{ a.importado_em|date:"d/m H:i" }}</td><td>{{ a.banco_rot }} · {{ a.conta }}</td><td>{{ a.de|date:"d/m" }} a {{ a.ate|date:"d/m" }}</td><td class="sub" style="white-space:normal">{{ a.conferencia }}</td></tr>{% empty %}<tr><td>Nenhum extrato importado ainda.</td></tr>{% endfor %}</table></div>
+</div>
+<form class="card filtros" method="get">
+  <label>De<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label><label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label>
+  <label>Conta<select name="conta"><option value="">Todas</option>{% for c, b in contas %}<option value="{{ c }}" {% if c == conta %}selected{% endif %}>{{ b }} · {{ c }}</option>{% endfor %}</select></label>
+  <label>Situação<select name="sit"><option value="">Todas</option><option value="pendentes" {% if sit == 'pendentes' %}selected{% endif %}>Pendentes</option>{% for k, v in SIT.items %}<option value="{{ k }}" {% if sit == k %}selected{% endif %}>{{ v.0 }}</option>{% endfor %}</select></label>
+  <button class="btn">Filtrar</button></form>
+<div class="kpis">
+  <div class="kpi"><small>Linhas no período</small><b>{{ n_total }}</b><small>entradas {{ entradas|brl }} · saídas {{ saidas|brl }}</small></div>
+  <a class="kpi kpi-link" href="?de={{ de|date:'Y-m-d' }}&ate={{ ate|date:'Y-m-d' }}&conta={{ conta }}&sit=conciliado"><small>Conciliadas</small><b class="ok">{{ cont.conciliado|default:0 }}</b></a>
+  <a class="kpi kpi-link" href="?de={{ de|date:'Y-m-d' }}&ate={{ ate|date:'Y-m-d' }}&conta={{ conta }}&sit=conferido"><small>Conferidas à mão</small><b>{{ cont.conferido|default:0 }}</b></a>
+  <a class="kpi kpi-link" href="?de={{ de|date:'Y-m-d' }}&ate={{ ate|date:'Y-m-d' }}&conta={{ conta }}&sit=sem_par"><small>Sem par no Omie</small><b class="neg">{{ cont.sem_par|default:0 }}</b></a>
+  <a class="kpi kpi-link" href="?de={{ de|date:'Y-m-d' }}&ate={{ ate|date:'Y-m-d' }}&conta={{ conta }}&sit=diferenca"><small>Com diferença</small><b class="neg">{{ cont.diferenca|default:0 }}</b></a>
+  <a class="kpi kpi-link" href="#omie"><small>Baixado no Omie sem linha no banco</small><b class="neg">{{ n_omie }}</b></a>
+</div>
+<div class="card"><h2>Linhas do extrato</h2><div class="tabela"><table>
+<tr><th>Data</th><th>Banco</th><th>Histórico</th><th>Tipo</th><th class="n">Valor</th><th>Situação</th><th>Par no Omie</th><th></th></tr>
+{% for l in linhas %}<tr><td>{{ l.data|date:"d/m/Y" }}</td><td>{{ l.banco_rot }}</td><td>{{ l.memo|truncatechars:48 }}</td><td>{{ l.tipo_rot }}</td>
+<td class="n {% if l.valor < 0 %}neg{% else %}ok{% endif %}">{{ l.valor|brl }}</td><td><span class="st {{ l.sit_cls }}">{{ l.sit_rot }}</span></td>
+<td class="sub" style="white-space:normal;max-width:320px">{% if l.titulo_id %}<a href="{% url 'fin_titulo' l.titulo_id %}">{{ l.par }}</a>{% else %}{{ l.par }}{% endif %}</td>
+<td><form method="post" action="{% url 'fin_conciliacao_conferir' l.pk %}" style="display:flex;gap:4px">{% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+{% if l.conferido %}<input type="hidden" name="desfazer" value="1"><button class="btn sec" title="Volta a linha para as pendências">Desfazer</button>
+{% elif l.sit != "conciliado" %}<input name="obs" placeholder="observação" style="width:100px"><button class="btn sec" title="Marcar como conferido">Ok</button>{% endif %}</form></td></tr>
+{% empty %}<tr><td colspan="8">Nenhuma linha. Importe o OFX do banco acima.</td></tr>{% endfor %}</table></div></div>
+<div class="card" id="omie"><h2>Baixado no Omie sem linha no banco ({{ n_omie }})</h2>
+<p class="sub">Títulos com pagamento nos dias que o extrato cobre e que nenhuma linha do banco usou. Pode ser baixa no banco errado, data diferente ou baixa sem o dinheiro ter entrado/saído.</p>
+<div class="tabela" style="max-height:420px"><table><tr><th>Pagamento</th><th>Cliente/fornecedor</th><th>Conta no Omie</th><th>Forma</th><th class="n">Valor</th></tr>
+{% for t in omie %}<tr><td>{{ t.data|date:"d/m/Y" }}</td><td><a href="{% url 'fin_titulo' t.id %}">{{ t.nome|truncatechars:40 }}</a></td><td>{{ t.banco_rot }}</td><td>{{ t.forma }}</td><td class="n {% if t.valor < 0 %}neg{% else %}ok{% endif %}">{{ t.valor|brl }}</td></tr>
+{% empty %}<tr><td colspan="5">Nada pendente.</td></tr>{% endfor %}</table></div></div>
+<p class="helptext">Recebimento e pagamento casam com o título do Omie de mesmo valor até 3 dias (ou a soma do mesmo cliente/fornecedor no dia). Boletos do dia casam com a soma dos boletos recebidos. Entre contas próprias casa com a outra conta importada.</p>
+{% endblock %}

@@ -553,3 +553,101 @@ class MovEstoqueOmie(models.Model):
     class Meta:
         db_table = "mov_estoque_omie"
         ordering = ["-data", "-id_mov"]
+
+
+# ===================================================================== Conciliação bancária (OFX) e DDA
+class ExtratoArquivo(models.Model):
+    """Cada OFX importado: banco, conta, período e a conferência da leitura (saldo do banco fechou ou não)."""
+    banco = models.CharField(max_length=20)
+    conta = models.CharField(max_length=40)
+    nome = models.CharField("arquivo", max_length=150)
+    de = models.DateField()
+    ate = models.DateField()
+    linhas = models.IntegerField(default=0)
+    conferencia = models.CharField(max_length=300, blank=True)
+    importado_em = models.DateTimeField(auto_now_add=True)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        db_table = "extrato_arquivos"
+        ordering = ["-importado_em"]
+
+
+class ExtratoLinha(models.Model):
+    """Uma linha do extrato. `chave` = data|valor|histórico|ordem entre iguais: reimportar não perde o que foi conferido à mão."""
+    banco = models.CharField(max_length=20, db_index=True)
+    conta = models.CharField(max_length=40, db_index=True)
+    data = models.DateField(db_index=True)
+    valor = models.DecimalField(max_digits=16, decimal_places=2)
+    memo = models.CharField("histórico", max_length=300, blank=True)
+    fitid = models.CharField(max_length=80, blank=True)
+    chave = models.CharField(max_length=140)
+    tipo = models.CharField(max_length=20)
+    conferido = models.BooleanField(default=False)
+    obs = models.CharField("observação", max_length=300, blank=True)
+    conferido_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    conferido_em = models.DateTimeField(null=True, blank=True)
+    importado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "extrato_linhas"
+        ordering = ["data", "id"]
+        constraints = [models.UniqueConstraint(fields=["conta", "chave"], name="extrato_conta_chave")]
+
+
+class DdaImportacao(models.Model):
+    quando = models.DateTimeField(auto_now_add=True)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    arquivo = models.CharField(max_length=150, blank=True)
+    conta = models.CharField(max_length=60, blank=True)
+    empresa_cnpj = models.CharField(max_length=20, blank=True)
+    n = models.IntegerField(default=0)
+    novos = models.IntegerField(default=0)
+    de = models.DateField(null=True)
+    ate = models.DateField(null=True)
+
+    class Meta:
+        db_table = "dda_importacoes"
+        ordering = ["-quando"]
+
+
+class DdaBoleto(models.Model):
+    """Boleto do DDA (um por código de barras). Importar de novo atualiza; `ultimo` = importação mais recente que o trouxe."""
+    barras = models.CharField(max_length=60, unique=True)
+    pagador = models.CharField(max_length=120, blank=True)
+    beneficiario = models.CharField("beneficiário", max_length=120, blank=True)
+    cnpj = models.CharField(max_length=20, blank=True, db_index=True)
+    venc = models.DateField("vencimento", db_index=True)
+    doc = models.CharField("documento", max_length=40, blank=True)
+    valor = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    valor_pagar = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    tipo = models.CharField(max_length=60, blank=True)
+    banco = models.CharField(max_length=10, blank=True)
+    obs = models.CharField(max_length=300, blank=True)
+    conta = models.CharField(max_length=60, blank=True)
+    proprio = models.BooleanField("boleto da própria empresa", default=False)
+    primeiro = models.ForeignKey(DdaImportacao, on_delete=models.SET_NULL, null=True, related_name="+")
+    ultimo = models.ForeignKey(DdaImportacao, on_delete=models.SET_NULL, null=True, related_name="+")
+    conferido_em = models.DateTimeField(null=True, blank=True)
+    conferido_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    conferido_obs = models.CharField(max_length=300, blank=True)
+    nn_motivo = models.CharField("não é nosso: motivo", max_length=30, blank=True)
+    nn_obs = models.CharField(max_length=300, blank=True)
+    nn_em = models.DateTimeField(null=True, blank=True)
+    nn_por = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        db_table = "dda_boletos"
+        ordering = ["venc"]
+
+
+class DdaNaoNosso(models.Model):
+    """Regra: os boletos deste CNPJ entram marcados como "não é nosso"."""
+    cnpj = models.CharField(max_length=20, unique=True)
+    motivo = models.CharField(max_length=30)
+    obs = models.CharField(max_length=300, blank=True)
+    por = models.CharField(max_length=150, blank=True)
+    em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "dda_nao_nosso"

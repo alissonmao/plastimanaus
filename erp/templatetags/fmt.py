@@ -40,3 +40,12 @@ def rs(v):
 @register.filter
 def mi(v):
     return "" if v in (None, "") else _br(float(v) / 1e6, 2)
+
+
+@register.filter
+def get_item(d, k):
+    """{{ dicionario|get_item:chave }}"""
+    try:
+        return d.get(k, "")
+    except AttributeError:
+        return ""
