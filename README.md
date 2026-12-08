@@ -53,5 +53,8 @@ bash /opt/plastimanaus/deploy/atualizar.sh
 Depois da primeira vez, o servidor confere o GitHub a cada 5 minutos e publica sozinho o que for enviado para `main`
 (serviço `plastimanaus-autopublicar.timer`; histórico em `journalctl -u plastimanaus-autopublicar`).
 
+A cada atualização, `deploy/nginx-desempenho.sh` liga a compressão (gzip) de estilos, scripts e dados e o HTTP/2 no HTTPS do ERP;
+cada ajuste é testado com `nginx -t` e, se o nginx recusar, a configuração volta como estava.
+
 Para colocar um domínio, coloque o nome em `DJANGO_ALLOWED_HOSTS` e `DJANGO_CSRF_TRUSTED_ORIGINS` no `.env`
 e em `server_name` no Nginx. Depois ative o HTTPS (por exemplo com `certbot --nginx`) e remova `DJANGO_HTTPS=0`.
