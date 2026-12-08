@@ -1,0 +1,16 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="card"><h3>Registrar abastecimento</h3><form method="post" class="filtros" style="flex-wrap:wrap">{% csrf_token %}
+<label>Veículo<select name="veiculo">{% for v in veiculos %}<option value="{{ v.pk }}">{{ v.placa }} ({{ v.km_atual|num:0 }} km)</option>{% endfor %}</select></label>
+<label>Motorista<select name="motorista"><option value="">o de sempre</option>{% for m in motoristas %}<option value="{{ m.pk }}">{{ m.nome }}</option>{% endfor %}</select></label>
+<label>Data<input type="date" name="data"></label><label>Km<input name="km" size="8" required></label><label>Litros<input name="litros" size="6" required></label>
+<label>Valor<input name="valor" size="8" required></label><label>Posto<input name="posto"></label><label><input type="checkbox" name="tanque_cheio" checked> Tanque cheio</label><button class="btn">Salvar</button></form>
+<p class="helptext">O consumo (km/l) é calculado entre dois abastecimentos de tanque cheio.</p></div>
+<form class="card filtros" method="get"><label>De<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label><label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label>
+<label>Veículo<select name="v"><option value="">Todos</option>{% for v in veiculos %}<option value="{{ v.pk }}" {% if v.pk|stringformat:"s" == vid %}selected{% endif %}>{{ v.placa }}</option>{% endfor %}</select></label><button class="btn">Filtrar</button>
+<span style="margin-left:auto">{{ litros|num:1 }} litros · <b>{{ valor|brl }}</b></span></form>
+<div class="card"><div class="tabela"><table><tr><th>Data</th><th>Veículo</th><th>Motorista</th><th class="n">Km</th><th class="n">Litros</th><th class="n">Valor</th><th class="n">R$/litro</th><th class="n">Km/l</th><th>Posto</th></tr>
+{% for a in rows %}<tr><td>{{ a.data|date:"d/m/Y" }}</td><td>{{ a.veiculo.placa }}</td><td>{{ a.motorista.nome|default:"" }}</td><td class="n">{{ a.km|num:0 }}</td><td class="n">{{ a.litros|num:2 }}{% if not a.tanque_cheio %} <span class="helptext">parcial</span>{% endif %}</td>
+<td class="n">{{ a.valor|brl }}</td><td class="n">{{ a.preco_l|brl }}</td><td class="n">{% if a.kml %}{{ a.kml|num:2 }}{% else %}—{% endif %}</td><td>{{ a.posto }}</td></tr>
+{% empty %}<tr><td colspan="9">Nenhum abastecimento no período.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

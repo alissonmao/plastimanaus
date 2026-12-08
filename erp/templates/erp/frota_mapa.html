@@ -1,0 +1,17 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<form class="card filtros" method="get"><label>Motorista<select name="m"><option value="">Todos (última posição)</option>{% for m in mots %}<option value="{{ m.pk }}" {% if sel and m.pk == sel.pk %}selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select></label>
+<label>Dia (trajeto)<input type="date" name="dia" value="{{ dia|date:'Y-m-d' }}"></label><button class="btn">Ver</button></form>
+<div class="card" style="padding:0"><div id="mapa" style="height:62vh;border-radius:12px"></div></div>
+<div class="card"><div class="tabela"><table><tr><th>Motorista</th><th>Último sinal</th><th class="n">Velocidade</th><th class="n">Bateria</th></tr>
+{% for p in pontos %}<tr><td><a href="?m={{ p.id }}">{{ p.nome }}</a></td><td>{% if p.velho %}<span class="st neg">{{ p.em }}</span>{% else %}{{ p.em }}{% endif %}</td><td class="n">{{ p.vel }} km/h</td><td class="n">{% if p.bat is not None %}{{ p.bat }}%{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4">Nenhum motorista mandou a localização ainda (instale o app em Motoristas).</td></tr>{% endfor %}</table></div></div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>(function(){var d={{ dados|safe }},m=L.map("mapa").setView([-3.10,-60.02],11);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+var b=[];d.pontos.forEach(function(p){L.marker([p.lat,p.lon]).addTo(m).bindPopup("<b>"+p.nome+"</b><br>"+p.em+" · "+p.vel+" km/h");b.push([p.lat,p.lon])});
+if(d.rastro.length){var l=L.polyline(d.rastro,{color:"#a0781e",weight:4}).addTo(m);b=b.concat(d.rastro)}
+d.entregas.forEach(function(e){L.circleMarker([e.lat,e.lon],{radius:7,color:"#1a7f37"}).addTo(m).bindPopup(e.cliente+" · "+e.em);b.push([e.lat,e.lon])});
+if(b.length)m.fitBounds(b,{padding:[30,30],maxZoom:15})})();</script>
+{% endblock %}

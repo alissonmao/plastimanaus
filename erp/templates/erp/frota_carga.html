@@ -1,0 +1,20 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<p><span class="st {% if c.situacao == 'finalizada' %}ok{% elif c.situacao == 'cancelada' %}neg{% else %}warn{% endif %}">{{ c.get_situacao_display }}</span>
+{{ c.data|date:"d/m/Y" }} · <b>{{ c.veiculo.placa }}</b> {{ c.veiculo.modelo }} · {{ c.motorista.nome }} · {{ peso|num:0 }} kg{% if c.veiculo.capacidade_kg %} de {{ c.veiculo.capacidade_kg|num:0 }}{% endif %}
+{% if c.km_saida %} · saiu com {{ c.km_saida|num:0 }} km {{ c.saida_em|date:"H:i" }}{% endif %}{% if c.km_rodado %} · rodou {{ c.km_rodado }} km{% endif %}
+· <a class="btn sec" target="_blank" href="{% url 'frota_romaneio' c.pk %}">Romaneio / PDF</a> <a class="btn sec" href="{% url 'frota_mapa' %}?m={{ c.motorista_id }}&dia={{ c.data|date:'Y-m-d' }}">Mapa</a></p>
+<div class="card"><div class="tabela"><table><tr><th>#</th><th>Cliente</th><th>Endereço</th><th>Pedido</th><th class="n">Kg</th><th>Entrega</th><th></th></tr>
+{% for e in ents %}<tr><td>{{ forloop.counter }}</td><td><b>{{ e.cliente }}</b></td><td>{{ e.endereco }} {{ e.cidade }}</td><td>{% if e.pedido %}<a href="{% url 'ped_ver' e.pedido.pk %}">{{ e.pedido.numero }}</a>{% endif %}</td>
+<td class="n">{{ e.peso_kg|num:0 }}</td><td>{% if e.entregue_em %}<span class="st {% if e.problema %}neg{% else %}ok{% endif %}">{{ e.entregue_em|date:"H:i" }}</span> {{ e.recebedor }} {{ e.problema }}{% endif %}</td>
+<td><form method="post" class="filtros" style="margin:0">{% csrf_token %}<input type="hidden" name="entrega" value="{{ e.pk }}">
+{% if c.situacao == 'montando' %}{% if not forloop.first %}<button class="btn sec" name="acao" value="subir">↑</button>{% endif %}<button class="btn sec" name="acao" value="tirar">tirar</button>{% endif %}
+{% if c.situacao == 'rota' and not e.entregue_em %}<input name="recebedor" placeholder="Quem recebeu" size="12"><input name="problema" placeholder="Problema (se houver)" size="14"><button class="btn" name="acao" value="entregue">Entregue</button>{% endif %}</form></td></tr>
+{% empty %}<tr><td colspan="7">Nenhuma entrega na carga.</td></tr>{% endfor %}</table></div>
+{% if c.situacao == 'montando' or c.situacao == 'rota' %}<form method="post" class="filtros">{% csrf_token %}<input type="hidden" name="acao" value="entrega">
+<label>Cliente<input name="cliente" required></label><label>Endereço<input name="endereco"></label><label>Cidade<input name="cidade"></label><label>Kg<input name="peso_kg" size="6"></label><button class="btn sec">+ Entrega avulsa</button></form>{% endif %}</div>
+<form method="post" class="card filtros">{% csrf_token %}
+{% if c.situacao == 'montando' %}<label>Km de saída<input name="km" value="{{ c.veiculo.km_atual }}" size="8"></label><button class="btn" name="acao" value="sair">Saiu para entrega</button>
+<button class="btn sec" name="acao" value="cancelar" onclick="return confirm('Cancelar a carga?')">Cancelar carga</button>{% endif %}
+{% if c.situacao == 'rota' %}<label>Km de chegada<input name="km" size="8" required></label><button class="btn" name="acao" value="finalizar">Finalizar carga</button>{% endif %}</form>
+{% endblock %}

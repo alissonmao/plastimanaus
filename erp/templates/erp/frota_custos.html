@@ -1,0 +1,11 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>De<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label><label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label><button class="btn">Filtrar</button></form>
+<div class="kpis"><div class="kpi"><small>Custo da frota no período</small><b>{{ tot.total|brl }}</b></div><div class="kpi"><small>Km rodados</small><b>{{ tot.km|num:0 }}</b></div>
+<div class="kpi"><small>Custo por km</small><b>{% if tot.por_km %}{{ tot.por_km|brl }}{% else %}—{% endif %}</b></div><div class="kpi"><small>Combustível</small><b>{{ tot.comb|brl }}</b><small>{{ tot.litros|num:0 }} litros</small></div></div>
+<div class="card"><div class="tabela"><table><tr><th>Veículo</th><th class="n">Km rodado</th><th class="n">Combustível</th><th class="n">Km/l</th><th class="n">Manutenção</th><th class="n">Documentos</th><th class="n">Total</th><th class="n">Custo por km</th><th class="n">Entregas</th></tr>
+{% for r in rows %}<tr><td><b>{{ r.v.placa }}</b> {{ r.v.modelo }}</td><td class="n">{{ r.km|num:0 }}</td><td class="n">{{ r.comb|brl }}</td><td class="n">{% if r.kml %}{{ r.kml|num:2 }}{% else %}—{% endif %}</td>
+<td class="n">{{ r.man|brl }}</td><td class="n">{{ r.docs|brl }}</td><td class="n"><b>{{ r.total|brl }}</b></td><td class="n">{% if r.por_km %}{{ r.por_km|brl }}{% else %}—{% endif %}</td><td class="n">{{ r.entregas }}</td></tr>
+{% empty %}<tr><td colspan="9">Sem custos no período.</td></tr>{% endfor %}</table></div>
+<p class="helptext">Km rodado pelos abastecimentos (ou pelas cargas, sem abastecimento). Documentos entram pela data do pagamento.</p></div>
+{% endblock %}

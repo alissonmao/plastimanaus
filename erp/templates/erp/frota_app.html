@@ -1,0 +1,24 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+{% if not m %}<div class="card"><p>Seu login não está ligado a um motorista. Peça para cadastrar em Logística → Frota → Motoristas.</p></div>
+{% else %}
+<div class="card" id="app-aviso" style="display:none"><b>Para a localização funcionar, use o app do motorista.</b> <a class="btn" href="{{ apk }}">Baixar o app (Android)</a></div>
+{% for c in cargas %}<div class="card"><h3>Carga {{ c.numero }} · {{ c.veiculo.placa }} <span class="st {% if c.situacao == 'rota' %}warn{% elif c.situacao == 'finalizada' %}ok{% endif %}">{{ c.get_situacao_display }}</span></h3>
+{% for e in c.entregas.all %}<div style="padding:10px 0;border-bottom:1px solid #eee"><b>{{ forloop.counter }}. {{ e.cliente }}</b><br>{{ e.endereco }} {{ e.cidade }}{% if e.peso_kg %} · {{ e.peso_kg|num:0 }} kg{% endif %}
+{% if e.endereco or e.cidade %}<br><a href="https://www.google.com/maps/search/?api=1&query={{ e.endereco|urlencode }}%20{{ e.cidade|urlencode }}">Abrir no mapa</a>{% endif %}
+{% if e.entregue_em %}<br><span class="st ok">Entregue {{ e.entregue_em|date:"H:i" }}</span> {{ e.recebedor }}
+{% elif c.situacao == 'rota' %}<form method="post" action="{% url 'frota_carga' c.pk %}" style="margin-top:6px">{% csrf_token %}<input type="hidden" name="entrega" value="{{ e.pk }}"><input type="hidden" name="voltar" value="{% url 'frota_app' %}">
+<input name="recebedor" placeholder="Quem recebeu" style="width:100%;margin-bottom:6px"><input name="problema" placeholder="Problema (se houver)" style="width:100%;margin-bottom:6px"><button class="btn" name="acao" value="entregue" style="width:100%">Entregue</button></form>{% endif %}</div>
+{% empty %}<p>Sem entregas.</p>{% endfor %}
+<form method="post" action="{% url 'frota_carga' c.pk %}" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="voltar" value="{% url 'frota_app' %}">
+{% if c.situacao == 'montando' %}<label>Km de saída<input name="km" value="{{ c.veiculo.km_atual }}" inputmode="numeric"></label> <button class="btn" name="acao" value="sair">Saí para entrega</button>{% endif %}
+{% if c.situacao == 'rota' %}<label>Km de chegada<input name="km" inputmode="numeric" required></label> <button class="btn" name="acao" value="finalizar">Cheguei, finalizar</button>{% endif %}</form></div>
+{% empty %}<div class="card">Nenhuma carga para você hoje.</div>{% endfor %}
+{% if veiculo %}<div class="card"><h3>Abasteci</h3><form method="post" action="{% url 'frota_abastecimentos' %}">{% csrf_token %}<input type="hidden" name="veiculo" value="{{ veiculo.pk }}"><input type="hidden" name="motorista" value="{{ m.pk }}"><input type="hidden" name="voltar" value="{% url 'frota_app' %}">
+<div class="filtros" style="flex-wrap:wrap"><label>Km<input name="km" inputmode="numeric" required></label><label>Litros<input name="litros" inputmode="decimal" required></label><label>Valor<input name="valor" inputmode="decimal" required></label>
+<label>Posto<input name="posto"></label><label><input type="checkbox" name="tanque_cheio" checked> Tanque cheio</label></div><button class="btn">Salvar abastecimento</button></form></div>{% endif %}
+<script>(function(){var a=window.PlastiApp;
+if(a&&a.iniciarRastreio){ {% if m.rastrear %}a.iniciarRastreio("{{ m.token }}", location.origin+"{% url 'frota_gps' %}", {{ m.intervalo }});{% endif %} }
+else if(/Android/i.test(navigator.userAgent)){document.getElementById("app-aviso").style.display=""}})();</script>
+{% endif %}
+{% endblock %}

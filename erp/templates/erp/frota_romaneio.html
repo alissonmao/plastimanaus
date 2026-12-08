@@ -1,0 +1,11 @@
+{% load static fmt %}<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Romaneio carga {{ c.numero }} · Plasti Manaus</title>
+<style>body{font:13px/1.45 Arial,sans-serif;color:#222;margin:24px auto;max-width:820px}h1{font-size:20px;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #186575;padding-bottom:10px;margin-bottom:14px}
+.cab img{height:56px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{background:#f3f6f7}.n{text-align:right}.sub{color:#666}.botoes{margin-bottom:16px}.ass{height:34px}@media print{.botoes{display:none}body{margin:0}}</style></head><body>
+<div class="botoes"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
+<div class="cab"><img src="{% static 'img/logo.png' %}" alt="Plasti Manaus"><div style="text-align:right"><h1>Romaneio de carga nº {{ c.numero }}</h1><div class="sub">{{ c.data|date:"d/m/Y" }}</div></div></div>
+<p><b>Veículo:</b> {{ c.veiculo.placa }} {{ c.veiculo.modelo }} · <b>Motorista:</b> {{ c.motorista.nome }} · <b>Peso:</b> {{ peso|num:0 }} kg · <b>Km saída:</b> ________ <b>Km chegada:</b> ________</p>
+<table><tr><th>#</th><th>Cliente / endereço</th><th>Pedido e itens</th><th class="n">Kg</th><th>Recebido por (nome e assinatura)</th></tr>
+{% for e in ents %}<tr><td>{{ forloop.counter }}</td><td><b>{{ e.cliente }}</b><br>{{ e.endereco }} {{ e.cidade }}</td>
+<td>{% if e.pedido %}Pedido {{ e.pedido.numero }}{% for i in e.pedido.itens.all %}<br>{{ i.quantidade|num:0 }} {{ i.unidade }} {{ i.produto|truncatechars:40 }}{% endfor %}{% endif %}</td>
+<td class="n">{{ e.peso_kg|num:0 }}</td><td class="ass"></td></tr>{% endfor %}</table>
+<p class="sub" style="margin-top:28px">Plasti Manaus · Manaus/AM</p></body></html>

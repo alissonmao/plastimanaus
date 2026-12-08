@@ -11,3 +11,8 @@ media/
 # WhatsApp dos vendedores (sessões e dependências ficam só no servidor)
 whats/node_modules/
 whats/auth/
+
+# App Android: certificado (vem do segredo do GitHub) e compilação
+android/assinatura/
+android/**/build/
+android/.gradle/

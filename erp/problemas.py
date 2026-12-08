@@ -23,7 +23,7 @@ Z = Decimal(0)
 CRITICO, ATENCAO, SABER = "critico", "atencao", "saber"
 GRAVIDADES = {CRITICO: ("Crítico", "resolver hoje"), ATENCAO: ("Atenção", "resolver nesta semana"), SABER: ("Para saber", "acompanhar")}
 ORDEM_GRAV = {CRITICO: 0, ATENCAO: 1, SABER: 2}
-AREAS = ["Financeiro", "Vendas", "Produção", "Estoque", "Compras", "Cadastro", "Sistema"]
+AREAS = ["Financeiro", "Vendas", "Produção", "Estoque", "Compras", "Logística", "Cadastro", "Sistema"]
 AREAS_SO_ADMIN = {"Sistema"}
 
 # Parâmetros (ajuste aqui)

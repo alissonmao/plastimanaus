@@ -1,0 +1,20 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<div class="card"><h3>{% if editar %}Alterar {{ editar.nome }}{% else %}Novo motorista{% endif %}</h3>
+<form method="post" class="filtros" style="flex-wrap:wrap">{% csrf_token %}{% if editar %}<input type="hidden" name="pk" value="{{ editar.pk }}">{% endif %}
+<label>Nome<input name="nome" value="{{ editar.nome }}" required></label><label>Telefone<input name="telefone" value="{{ editar.telefone }}"></label>
+<label>Categoria da CNH<input name="cnh_categoria" value="{{ editar.cnh_categoria }}" size="4"></label><label>Validade da CNH<input type="date" name="cnh_validade" value="{{ editar.cnh_validade|date:'Y-m-d' }}"></label>
+<label>Login do app<select name="usuario"><option value="">—</option>{% for u in usuarios %}<option value="{{ u.pk }}" {% if u.pk == editar.usuario_id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
+<label><input type="checkbox" name="rastrear" {% if not editar or editar.rastrear %}checked{% endif %}> Localização ligada</label>
+<label>A cada (segundos)<input name="intervalo" value="{{ editar.intervalo|default:120 }}" size="5"></label>
+{% if editar %}<label>Situação<select name="ativo"><option value="1">Ativo</option><option value="0" {% if not editar.ativo %}selected{% endif %}>Inativo</option></select></label>{% endif %}
+<button class="btn">Salvar</button>{% if editar %} <a class="btn sec" href="{% url 'frota_motoristas' %}">Cancelar</a>{% endif %}</form>
+<p class="helptext">No celular do motorista: instale o <a href="{{ apk }}">app Plasti Manaus Motorista (APK)</a>, entre com o login dele e aceite a localização "o tempo todo". A localização vai a cada 2 minutos, mesmo com o app fechado; sem sinal, fica guardada e vai quando voltar.</p></div>
+<div class="card"><div class="tabela"><table><tr><th>Nome</th><th>Telefone</th><th>CNH</th><th>Login do app</th><th>Localização</th><th>Último sinal</th><th></th></tr>
+{% for m in rows %}<tr{% if not m.ativo %} style="opacity:.5"{% endif %}><td><b>{{ m.nome }}</b></td><td>{{ m.telefone }}</td>
+<td>{{ m.cnh_categoria }} {% if m.cnh_validade %}<span class="st {% if m.cnh_validade < hoje %}neg{% endif %}">{{ m.cnh_validade|date:"d/m/Y" }}</span>{% endif %}</td>
+<td>{{ m.usuario.username|default:"—" }}</td><td>{% if m.rastrear %}<span class="st ok">ligada</span> a cada {{ m.intervalo }} s{% else %}<span class="st neg">desligada</span>{% endif %}</td>
+<td>{% if m.ultima_pos %}<a href="{% url 'frota_mapa' %}?m={{ m.pk }}">{{ m.ultima_pos|date:"d/m H:i" }}</a>{% else %}nunca{% endif %}</td>
+<td><a href="?editar={{ m.pk }}">alterar</a> <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ m.pk }}"><button class="btn sec" name="acao" value="token" onclick="return confirm('Trocar o código do app? O celular atual para de mandar a localização até o motorista entrar de novo.')">trocar código</button></form></td></tr>
+{% empty %}<tr><td colspan="7">Nenhum motorista cadastrado.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

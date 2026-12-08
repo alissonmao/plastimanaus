@@ -4,7 +4,7 @@ Espelham as tabelas do projeto Lovable (Supabase), com os mesmos UUIDs,
 para permitir importar os dados existentes sem perder relacionamentos.
 """
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -1174,3 +1174,184 @@ class WaCampanhaEnvio(models.Model):
     class Meta:
         db_table = "wa_campanha_envios"
         constraints = [models.UniqueConstraint(fields=["campanha", "conversa"], name="wa_camp_conversa")]
+
+
+# ===================================================================== Frota
+TIPO_VEIC = [("caminhao", "Caminhão"), ("van", "Van / utilitário"), ("carro", "Carro"), ("moto", "Moto")]
+TIPO_DOC = [("licenciamento", "Licenciamento (CRLV)"), ("ipva", "IPVA"), ("seguro", "Seguro"), ("tacografo", "Tacógrafo"), ("antt", "ANTT / RNTRC"),
+            ("vistoria", "Vistoria"), ("outro", "Outro")]
+SIT_CARGA = [("montando", "Montando"), ("rota", "Em rota"), ("finalizada", "Finalizada"), ("cancelada", "Cancelada")]
+
+
+class Motorista(models.Model):
+    nome = models.CharField(max_length=120)
+    usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="motorista",
+                                   help_text="Login que ele usa no app do motorista.")
+    telefone = models.CharField(max_length=40, blank=True)
+    cnh_categoria = models.CharField("categoria da CNH", max_length=5, blank=True)
+    cnh_validade = models.DateField("validade da CNH", null=True, blank=True)
+    rastrear = models.BooleanField("localização ligada", default=True)
+    intervalo = models.PositiveIntegerField("enviar a localização a cada (segundos)", default=120)
+    token = models.CharField(max_length=64, blank=True, db_index=True)
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "frota_motoristas"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class Veiculo(models.Model):
+    placa = models.CharField(max_length=10, unique=True)
+    modelo = models.CharField(max_length=120, blank=True)
+    tipo = models.CharField(max_length=10, choices=TIPO_VEIC, default="caminhao")
+    ano = models.PositiveIntegerField(null=True, blank=True)
+    renavam = models.CharField(max_length=20, blank=True)
+    capacidade_kg = models.DecimalField("capacidade (kg)", max_digits=10, decimal_places=0, null=True, blank=True)
+    km_atual = models.PositiveIntegerField("km atual", default=0)
+    motorista = models.ForeignKey(Motorista, on_delete=models.SET_NULL, null=True, blank=True, related_name="veiculos", verbose_name="motorista de sempre")
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "frota_veiculos"
+        ordering = ["placa"]
+
+    def __str__(self):
+        return f"{self.placa} {self.modelo}".strip()
+
+    def subir_km(self, km):
+        if km and km > self.km_atual:
+            self.km_atual = km
+            self.save(update_fields=["km_atual"])
+
+
+class DocumentoVeiculo(models.Model):
+    veiculo = models.ForeignKey(Veiculo, on_delete=models.CASCADE, related_name="documentos")
+    tipo = models.CharField(max_length=15, choices=TIPO_DOC)
+    descricao = models.CharField("descrição", max_length=120, blank=True)
+    vencimento = models.DateField(db_index=True)
+    valor = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    pago_em = models.DateField(null=True, blank=True)
+    renovado = models.BooleanField(default=False, help_text="Marcado quando um documento novo do mesmo tipo substitui este.")
+
+    class Meta:
+        db_table = "frota_documentos"
+        ordering = ["vencimento"]
+
+
+class PlanoManutencao(models.Model):
+    veiculo = models.ForeignKey(Veiculo, on_delete=models.CASCADE, related_name="planos")
+    servico = models.CharField("serviço", max_length=120)
+    cada_km = models.PositiveIntegerField("a cada (km)", null=True, blank=True)
+    cada_dias = models.PositiveIntegerField("a cada (dias)", null=True, blank=True)
+    ultimo_km = models.PositiveIntegerField(null=True, blank=True)
+    ultima_data = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "frota_planos"
+        ordering = ["veiculo", "servico"]
+
+    def situacao(self, hoje=None):
+        """(vencido?, texto do que falta)"""
+        hoje = hoje or date.today()
+        partes, vencido = [], False
+        if self.cada_km:
+            falta = (self.ultimo_km or 0) + self.cada_km - self.veiculo.km_atual
+            vencido |= falta <= 0
+            partes.append(f"{'passou ' + str(-falta) if falta <= 0 else 'faltam ' + str(falta)} km")
+        if self.cada_dias:
+            base = self.ultima_data or hoje
+            falta = (base + timedelta(days=self.cada_dias) - hoje).days
+            vencido |= falta <= 0 and bool(self.ultima_data)
+            partes.append(f"{'passou ' + str(-falta) if falta <= 0 else 'faltam ' + str(falta)} dias")
+        return vencido, " · ".join(partes)
+
+
+class Manutencao(models.Model):
+    veiculo = models.ForeignKey(Veiculo, on_delete=models.CASCADE, related_name="manutencoes")
+    plano = models.ForeignKey(PlanoManutencao, on_delete=models.SET_NULL, null=True, blank=True)
+    data = models.DateField(default=date.today, db_index=True)
+    km = models.PositiveIntegerField(null=True, blank=True)
+    tipo = models.CharField(max_length=10, choices=[("preventiva", "Preventiva"), ("corretiva", "Corretiva")], default="corretiva")
+    servico = models.CharField("serviço", max_length=200)
+    oficina = models.CharField(max_length=120, blank=True)
+    valor = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        db_table = "frota_manutencoes"
+        ordering = ["-data", "-id"]
+
+
+class Abastecimento(models.Model):
+    veiculo = models.ForeignKey(Veiculo, on_delete=models.CASCADE, related_name="abastecimentos")
+    motorista = models.ForeignKey(Motorista, on_delete=models.SET_NULL, null=True, blank=True)
+    data = models.DateField(default=date.today, db_index=True)
+    km = models.PositiveIntegerField()
+    litros = models.DecimalField(max_digits=8, decimal_places=2)
+    valor = models.DecimalField(max_digits=10, decimal_places=2)
+    posto = models.CharField(max_length=120, blank=True)
+    tanque_cheio = models.BooleanField(default=True)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        db_table = "frota_abastecimentos"
+        ordering = ["-data", "-km"]
+
+
+class Carga(models.Model):
+    numero = models.PositiveIntegerField(unique=True)
+    data = models.DateField(default=date.today, db_index=True)
+    veiculo = models.ForeignKey(Veiculo, on_delete=models.PROTECT, related_name="cargas")
+    motorista = models.ForeignKey(Motorista, on_delete=models.PROTECT, related_name="cargas")
+    situacao = models.CharField(max_length=12, choices=SIT_CARGA, default="montando", db_index=True)
+    km_saida = models.PositiveIntegerField(null=True, blank=True)
+    km_chegada = models.PositiveIntegerField(null=True, blank=True)
+    saida_em = models.DateTimeField(null=True, blank=True)
+    chegada_em = models.DateTimeField(null=True, blank=True)
+    observacao = models.TextField(blank=True)
+    criada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+
+    class Meta:
+        db_table = "frota_cargas"
+        ordering = ["-data", "-numero"]
+
+    @property
+    def km_rodado(self):
+        return (self.km_chegada - self.km_saida) if self.km_saida and self.km_chegada and self.km_chegada >= self.km_saida else None
+
+
+class CargaEntrega(models.Model):
+    carga = models.ForeignKey(Carga, on_delete=models.CASCADE, related_name="entregas")
+    pedido = models.ForeignKey(PedidoVenda, on_delete=models.SET_NULL, null=True, blank=True, related_name="entregas")
+    ordem = models.PositiveSmallIntegerField(default=0)
+    cliente = models.CharField(max_length=300)
+    endereco = models.CharField("endereço", max_length=300, blank=True)
+    cidade = models.CharField(max_length=120, blank=True)
+    peso_kg = models.DecimalField(max_digits=10, decimal_places=1, null=True, blank=True)
+    entregue_em = models.DateTimeField(null=True, blank=True)
+    recebedor = models.CharField("quem recebeu", max_length=120, blank=True)
+    problema = models.CharField(max_length=200, blank=True)
+    lat = models.FloatField(null=True, blank=True)
+    lon = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        db_table = "frota_entregas"
+        ordering = ["ordem", "id"]
+
+
+class PosicaoGps(models.Model):
+    motorista = models.ForeignKey(Motorista, on_delete=models.CASCADE, related_name="posicoes")
+    em = models.DateTimeField(db_index=True)
+    lat = models.FloatField()
+    lon = models.FloatField()
+    vel = models.FloatField(null=True, blank=True)   # m/s
+    prec = models.FloatField(null=True, blank=True)
+    bat = models.SmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = "frota_posicoes"
+        ordering = ["em"]
+        indexes = [models.Index(fields=["motorista", "em"], name="pos_mot_em")]

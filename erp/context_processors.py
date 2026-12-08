@@ -27,7 +27,7 @@ GRUPOS = {
     "estoque": ("Estoque (Omie)", [("est_posicao", "Posição de estoque"), ("est_movimentos", "Movimentações"),
                                    ("est_cobertura", "Cobertura"), ("est_produtos", "Produtos (Omie)")]),
     "producao": ("Chão de fábrica", [("dashboard", "Chão de fábrica"), ("apontamentos", "Apontamentos"), ("relatorios", "Relatórios")]),
-    "frota": ("Frota", [("frota_veiculos", "Veículos"), ("frota_cargas", "Cargas"), ("frota_manutencoes", "Manutenções"),
+    "frota": ("Frota", [("frota_cargas", "Cargas"), ("frota_mapa", "Mapa"), ("frota_veiculos", "Veículos"), ("frota_motoristas", "Motoristas"), ("frota_manutencoes", "Manutenções"),
                         ("frota_abastecimentos", "Abastecimentos"), ("frota_documentos", "Documentos"), ("frota_custos", "Custos")]),
     "kpis": ("Relatórios e KPIs", [("kpi_clientes", "Clientes"), ("kpi_produtos", "Produtos"), ("kpi_financeiro", "Financeiro"),
                                    ("kpi_producao", "Produção"), ("kpi_saude", "Saúde dos dados")]),

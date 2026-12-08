@@ -1,0 +1,18 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="card"><h3>{% if editar %}Alterar {{ editar.placa }}{% else %}Novo veículo{% endif %}</h3>
+<form method="post" class="filtros" style="flex-wrap:wrap">{% csrf_token %}{% if editar %}<input type="hidden" name="pk" value="{{ editar.pk }}">{% endif %}
+<label>Placa<input name="placa" value="{{ editar.placa }}" required size="9"></label><label>Modelo<input name="modelo" value="{{ editar.modelo }}"></label>
+<label>Tipo<select name="tipo">{% for k, v in TIPOS %}<option value="{{ k }}" {% if k == editar.tipo %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>Ano<input name="ano" value="{{ editar.ano|default_if_none:'' }}" size="5"></label><label>Renavam<input name="renavam" value="{{ editar.renavam }}"></label>
+<label>Capacidade (kg)<input name="capacidade_kg" value="{{ editar.capacidade_kg|default_if_none:'' }}" size="7"></label><label>Km atual<input name="km_atual" value="{{ editar.km_atual|default:'' }}" size="8"></label>
+<label>Motorista de sempre<select name="motorista"><option value="">—</option>{% for m in motoristas %}<option value="{{ m.pk }}" {% if m.pk == editar.motorista_id %}selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select></label>
+{% if editar %}<label>Situação<select name="ativo"><option value="1">Ativo</option><option value="0" {% if not editar.ativo %}selected{% endif %}>Inativo</option></select></label>{% endif %}
+<button class="btn">Salvar</button>{% if editar %} <a class="btn sec" href="{% url 'frota_veiculos' %}">Cancelar</a>{% endif %}</form></div>
+<div class="card"><div class="tabela"><table><tr><th>Placa</th><th>Modelo</th><th>Tipo</th><th class="n">Km atual</th><th class="n">Capacidade</th><th>Motorista</th><th>Alertas</th><th></th></tr>
+{% for v in rows %}<tr{% if not v.ativo %} style="opacity:.5"{% endif %}><td><b>{{ v.placa }}</b></td><td>{{ v.modelo }} {{ v.ano|default_if_none:"" }}</td><td>{{ v.get_tipo_display }}</td>
+<td class="n">{{ v.km_atual|num:0 }}</td><td class="n">{% if v.capacidade_kg %}{{ v.capacidade_kg|num:0 }} kg{% endif %}</td><td>{{ v.motorista.nome|default:"" }}</td>
+<td>{% for d in v.docs_alerta %}<span class="st {% if d.vencimento < hoje %}neg{% else %}warn{% endif %}">{{ d.get_tipo_display }} {{ d.vencimento|date:"d/m" }}</span> {% endfor %}
+{% for p in v.planos_vencidos %}<span class="st neg">{{ p.servico }}</span> {% endfor %}</td><td><a href="?editar={{ v.pk }}">alterar</a></td></tr>
+{% empty %}<tr><td colspan="8">Nenhum veículo cadastrado.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

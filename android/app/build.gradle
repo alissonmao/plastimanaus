@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Cada compilação no GitHub ganha um número novo, para o Android aceitar a atualização por cima.
+def numero = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
+android {
+    namespace 'com.plastimanaus.motorista'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.plastimanaus.motorista'
+        minSdk 26
+        targetSdk 34
+        versionCode numero
+        versionName "1.0." + numero
+        buildConfigField "String", "ENDERECO", '"https://erp.alissonia.cloud"'
+    }
+
+    // Assinatura: o mesmo certificado em toda versão, para o Android aceitar a atualização por cima.
+    // O repositório é público: o certificado NÃO fica no Git. O GitHub Actions monta o arquivo a partir dos segredos
+    // KS_ARQUIVO (o .jks em base64) e KS_SENHA. Sem eles, sai assinado com a chave de teste (instala, mas a próxima
+    // versão assinada de verdade pede para desinstalar antes).
+    def ks = file('../assinatura/plastimanaus.jks')
+    signingConfigs {
+        plastimanaus {
+            if (ks.exists()) {
+                storeFile ks
+                storePassword System.getenv('KS_SENHA')
+                keyAlias 'plastimanaus'
+                keyPassword System.getenv('KS_SENHA')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks.exists() ? signingConfigs.plastimanaus : signingConfigs.debug
+        }
+        debug {
+            signingConfig ks.exists() ? signingConfigs.plastimanaus : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures { buildConfig true }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}

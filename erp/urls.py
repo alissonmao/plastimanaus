@@ -6,7 +6,7 @@ from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
 from . import almoxarifado as alm
-from . import auditoria, compras, conciliacao, custos, dda, orcamentos, whats
+from . import auditoria, compras, conciliacao, custos, dda, frota, orcamentos, whats
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
@@ -114,5 +114,17 @@ urlpatterns = [
     path("vendas/whatsapp/campanhas/", whats.campanhas, name="wa_campanhas"),
     path("vendas/whatsapp/campanhas/<int:pk>/", whats.campanha_acao, name="wa_campanha_acao"),
     path("vendas/whatsapp/configuracao/", whats.config, name="wa_config"),
+    path("frota/gps/", frota.gps, name="frota_gps"),
+    path("motorista/", frota.app_motorista, name="frota_app"),
+    path("logistica/cargas/", frota.cargas, name="frota_cargas"),
+    path("logistica/cargas/<int:pk>/", frota.carga, name="frota_carga"),
+    path("logistica/cargas/<int:pk>/romaneio/", frota.romaneio, name="frota_romaneio"),
+    path("logistica/mapa/", frota.mapa, name="frota_mapa"),
+    path("logistica/veiculos/", frota.veiculos, name="frota_veiculos"),
+    path("logistica/motoristas/", frota.motoristas, name="frota_motoristas"),
+    path("logistica/documentos/", frota.documentos, name="frota_documentos"),
+    path("logistica/manutencoes/", frota.manutencoes, name="frota_manutencoes"),
+    path("logistica/abastecimentos/", frota.abastecimentos, name="frota_abastecimentos"),
+    path("logistica/custos/", frota.custos, name="frota_custos"),
     path("saude/", lambda r: HttpResponse("ok"), name="saude"),
 ]

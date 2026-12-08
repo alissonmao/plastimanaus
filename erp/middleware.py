@@ -2,7 +2,7 @@ from django.conf import settings
 from django.shortcuts import redirect
 from django.urls import reverse
 
-LIVRES = ("/login/", "/admin/", "/static/", "/saude/", "/whatsapp/hook/")  # hook: só com o WA_TOKEN
+LIVRES = ("/login/", "/admin/", "/static/", "/saude/", "/whatsapp/hook/", "/frota/gps/")  # hook e GPS: só com token
 
 
 class LoginObrigatorioMiddleware:

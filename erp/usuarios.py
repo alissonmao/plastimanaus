@@ -10,7 +10,9 @@ from secretaria.acesso import GRUPO
 
 from .models import PerfilUsuario
 
-AREAS = ["Financeiro", "Vendas", "Produção", "Cadastro"]
+from .problemas import AREAS as _TODAS, AREAS_SO_ADMIN
+
+AREAS = [a for a in _TODAS if a not in AREAS_SO_ADMIN]  # Financeiro, Vendas, Produção, Estoque, Compras, Logística, Cadastro
 
 
 class UsuarioForm(forms.ModelForm):

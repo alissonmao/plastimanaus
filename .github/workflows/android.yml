@@ -1,0 +1,79 @@
+# Gera o APK do app Plasti Manaus Motorista a cada mudança em android/ no main.
+# O APK vai para a branch "apk" (o ERP aponta o download para lá). O log vai para "apk-log", com ou sem erro.
+# Assinatura: segredos KS_ARQUIVO (o .jks em base64) e KS_SENHA do repositório (Settings → Secrets → Actions).
+name: App Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Certificado de assinatura (segredo do GitHub)
+        env:
+          KS_ARQUIVO: ${{ secrets.KS_ARQUIVO }}
+        run: |
+          if [ -n "$KS_ARQUIVO" ]; then mkdir -p android/assinatura && echo "$KS_ARQUIVO" | base64 -d > android/assinatura/plastimanaus.jks; \
+          else echo "::warning::Sem o segredo KS_ARQUIVO: o APK sai com a chave de teste."; fi
+
+      - name: Compilar o APK
+        id: compilar
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
+        continue-on-error: true
+        env:
+          KS_SENHA: ${{ secrets.KS_SENHA }}
+
+      - name: Publicar
+        if: always()
+        env:
+          RESULTADO: ${{ steps.compilar.outcome }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@users.noreply.github.com"
+          REPO="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          AGORA=$(TZ=America/Manaus date -Iseconds)
+          APK=android/app/build/outputs/apk/release/app-release.apk
+
+          mkdir log && cd log
+          tail -c 300000 ../build.log > build.log || echo "sem log" > build.log
+          echo "{\"numero\": ${GITHUB_RUN_NUMBER}, \"resultado\": \"${RESULTADO}\", \"commit\": \"${GITHUB_SHA::7}\", \"quando\": \"${AGORA}\"}" > status.json
+          echo "{\"ramo\": \"${GITHUB_REF_NAME}\"}" > ramo.json
+          git init -q -b apk-log && git add -A && git commit -qm "Log ${GITHUB_RUN_NUMBER} (${RESULTADO}) ${GITHUB_REF_NAME}" && git push -qf "$REPO" apk-log
+          cd ..
+
+          if [ "$RESULTADO" = "success" ] && [ -f "$APK" ]; then
+            DESTINO=apk; [ "$GITHUB_REF_NAME" = "main" ] || DESTINO=apk-dev
+            mkdir saida && cp "$APK" saida/plastimanaus-motorista.apk && cd saida
+            echo "{\"versao\": \"1.0.${GITHUB_RUN_NUMBER}\", \"numero\": ${GITHUB_RUN_NUMBER}, \"commit\": \"${GITHUB_SHA::7}\", \"quando\": \"${AGORA}\", \"sha256\": \"$(sha256sum plastimanaus-motorista.apk | cut -d' ' -f1)\"}" > versao.json
+            git init -q -b "$DESTINO" && git add -A && git commit -qm "APK 1.0.${GITHUB_RUN_NUMBER}" && git push -qf "$REPO" "$DESTINO"
+          else
+            echo "A compilação falhou; a versão anterior do APK continua valendo."
+            exit 1
+          fi
