@@ -268,6 +268,20 @@ def empacotar(rows, cols, numericas):
 
 def vendas(request):
     """Faturamento base Omie: igual ao Lovable — a página recebe todos os itens e filtra/calcula no navegador."""
+    if not request.GET.get("exportar"):
+        from django.core.cache import cache
+        from django.db.models import Count, Max
+        a = Venda.todos.aggregate(n=Count("id"), c=Max("created_at"))
+        n_esc = Venda.todos.filter(sobreposto=True).count()
+        chave = f"vendas-pacote-{a['n']}-{a['c'].timestamp() if a['c'] else 0}-{n_esc}"
+        ctx = cache.get(chave)
+        if ctx is None:
+            rows = list(Venda.objects.all().order_by("data", "id"))
+            n_omie = sum(1 for r in rows if r.origem == "omie")
+            ctx = dict(titulo="Faturamento base Omie", n_itens=len(rows), n_omie=n_omie, n_planilha=len(rows) - n_omie,
+                       n_guardados=n_esc, dados=empacotar(rows, VENDA_COLS, VENDA_NUM))
+            cache.set(chave, ctx, 3600)
+        return render(request, "erp/vendas.html", ctx)
     rows = list(Venda.objects.all().order_by("data", "id"))
     if request.GET.get("exportar"):
         campos = [f.name for f in Venda._meta.fields if f.name not in ("id", "created_at")]

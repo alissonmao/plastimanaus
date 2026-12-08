@@ -4,6 +4,7 @@ Só leitura. A lista é montada do zero a cada conferência: regra sem itens nã
 quando é corrigido na origem. Para criar uma regra nova, escreva uma função com o decorador @regra.
 """
 import logging
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -729,6 +730,9 @@ def vendedor_do_usuario(user):
     return (p.vendedor or "").strip() or None
 
 
+ULTIMOS_TEMPOS = {}  # ms por regra na última conferência (diagnóstico)
+
+
 def conferir(user=None, hoje=None, agora=None, regras=None):
     """Roda as regras visíveis para o usuário. Devolve (resultados, dispensados)."""
     from .models import DispensaProblema
@@ -738,11 +742,14 @@ def conferir(user=None, hoje=None, agora=None, regras=None):
     for d in DispensaProblema.objects.filter(volta_em__gt=ctx.hoje).select_related("usuario"):
         dispensas.setdefault(d.regra, d)
     resultados, dispensados = [], []
+    ULTIMOS_TEMPOS.clear()
     for rg in regras or REGRAS:
         if rg.area not in areas:
             continue
+        t0 = time.perf_counter()
         try:
             res = rg.fn(ctx)
+            ULTIMOS_TEMPOS[rg.id] = round((time.perf_counter() - t0) * 1000)
         except Exception as e:  # uma regra com erro não derruba as outras
             log.exception("Regra %s falhou", rg.id)
             if "Sistema" in areas:

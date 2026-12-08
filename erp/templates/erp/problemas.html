@@ -45,6 +45,7 @@
 {% empty %}
 <div class="card vazio">{% if ver_disp %}Nenhum problema dispensado no momento.{% else %}Nenhum problema encontrado{% if area %} em {{ area }}{% endif %}. 🎉{% endif %}</div>
 {% endfor %}
+{% if tempos %}<!-- tempos-regras: {% for k, v in tempos %}{{ k }}={{ v }}ms; {% endfor %} -->{% endif %}
 {% endblock %}
 {% block scripts %}<script>
 // Confere de novo a cada 5 minutos, se nenhuma lista estiver aberta

@@ -1,4 +1,7 @@
 """Tela Problemas para resolver (só lê os dados; dispensar apenas esconde por um tempo)."""
+import sys
+import threading
+import time
 from datetime import timedelta
 
 from django.contrib import messages
@@ -19,13 +22,42 @@ def _chave(user):
     return f"problemas-criticos-{user.pk}"
 
 
+def _recalcular(user):
+    res, _ = PB.conferir(user)
+    n = sum(1 for r in res if r.regra.gravidade == PB.CRITICO)
+    cache.set(_chave(user), (n, time.time()), 24 * 3600)
+    return n
+
+
+def _recalcular_fundo(user):
+    """Recalcula fora da requisição: a página não espera as regras rodarem."""
+    if "test" in sys.argv:  # nos testes, calcula na hora
+        _recalcular(user)
+        return
+    if not cache.add(f"{_chave(user)}-rodando", 1, 120):
+        return  # outro processo já está recalculando
+
+    def rodar():
+        from django.db import connection
+        try:
+            _recalcular(user)
+        except Exception:
+            pass
+        finally:
+            cache.delete(f"{_chave(user)}-rodando")
+            connection.close()
+    threading.Thread(target=rodar, daemon=True).start()
+
+
 def criticos(user):
-    """Contagem de críticos para o menu (guardada por 5 minutos)."""
-    n = cache.get(_chave(user))
-    if n is None:
-        res, _ = PB.conferir(user)
-        n = sum(1 for r in res if r.regra.gravidade == PB.CRITICO)
-        cache.set(_chave(user), n, CACHE_SEG)
+    """Contagem de críticos para o menu. Devolve o último valor na hora e, se tiver mais de 5 minutos, recalcula em segundo plano."""
+    v = cache.get(_chave(user))
+    if not isinstance(v, tuple):
+        _recalcular_fundo(user)
+        return None  # primeira vez: o sino aparece sem número até o cálculo terminar
+    n, quando = v
+    if time.time() - quando > CACHE_SEG:
+        _recalcular_fundo(user)
     return n
 
 
@@ -41,7 +73,7 @@ def _link(rg):
 
 def tela(request):
     res, disp = PB.conferir(request.user)
-    cache.set(_chave(request.user), sum(1 for r in res if r.regra.gravidade == PB.CRITICO), CACHE_SEG)
+    cache.set(_chave(request.user), (sum(1 for r in res if r.regra.gravidade == PB.CRITICO), time.time()), 24 * 3600)
     areas_user = PB.areas_do_usuario(request.user)
     area = request.GET.get("area", "")
     com_regra = {rg.area for rg in PB.REGRAS}
@@ -54,6 +86,7 @@ def tela(request):
         r.itens_vis = r.itens[:300]
     cont = {g: sum(1 for r in res if r.regra.gravidade == g) for g in PB.GRAVIDADES}
     return render(request, "erp/problemas.html", dict(
+        tempos=sorted(PB.ULTIMOS_TEMPOS.items(), key=lambda x: -x[1]) if request.user.is_staff else [],
         titulo="Problemas para resolver", lista=lista, cont=cont, n_disp=len(disp), por_area=por_area, area=area,
         ver_disp=ver_disp, total=len(res), conferido=timezone.localtime(), vendedor=PB.vendedor_do_usuario(request.user)))
 
