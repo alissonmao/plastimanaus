@@ -1,0 +1,16 @@
+{% load static fmt %}<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>{% if pedido %}Pedido{% else %}Orçamento{% endif %} {{ o.numero }} · Plasti Manaus</title>
+<style>body{font:13px/1.45 Arial,sans-serif;color:#222;margin:24px auto;max-width:820px}h1{font-size:20px;margin:0}.cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #186575;padding-bottom:10px;margin-bottom:14px}
+.cab img{height:56px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f3f6f7}.n{text-align:right}.tot td{font-weight:700;border-top:2px solid #186575}
+.bloco{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}.sub{color:#666}.botoes{margin-bottom:16px}@media print{.botoes{display:none}body{margin:0}}</style></head><body>
+<div class="botoes"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
+<div class="cab"><img src="{% static 'img/logo.png' %}" alt="Plasti Manaus"><div style="text-align:right"><h1>{% if pedido %}Pedido de venda{% else %}Orçamento{% endif %} nº {{ o.numero }}</h1>
+<div class="sub">Emitido em {{ o.data|date:"d/m/Y" }}{% if not pedido and o.validade %} · válido até {{ o.validade|date:"d/m/Y" }}{% endif %}</div></div></div>
+<div class="bloco"><div><b>Cliente:</b> {{ o.cliente }}</div><div><b>CNPJ/CPF:</b> {{ o.cnpj_cpf }}</div><div><b>Contato:</b> {{ o.contato }} {{ o.telefone }}</div><div><b>Cidade:</b> {{ o.cidade }}</div>
+<div><b>Vendedor:</b> {{ o.vendedor }}</div>{% if o.email %}<div><b>E-mail:</b> {{ o.email }}</div>{% endif %}</div>
+<table><tr><th>Produto</th><th class="n">Quantidade</th><th class="n">Preço unitário</th><th class="n">Total</th></tr>
+{% for i in itens %}<tr><td>{{ i.produto }}</td><td class="n">{{ i.quantidade|num:3 }} {{ i.get_unidade_display }}</td><td class="n">{{ i.preco|brl }}</td><td class="n">{{ i.total|brl }}</td></tr>{% endfor %}
+<tr class="tot"><td colspan="3">Total</td><td class="n">{{ o.total|brl }}</td></tr></table>
+<div class="bloco"><div><b>Condição de pagamento:</b> {{ o.condicao_pagamento|default:"a combinar" }}</div>{% if not pedido %}<div><b>Prazo de entrega:</b> {{ o.prazo_entrega|default:"a combinar" }}</div>{% else %}<div><b>Previsão de entrega:</b> {{ o.previsao_entrega|date:"d/m/Y"|default:"a combinar" }}</div>{% endif %}
+<div><b>Frete:</b> {{ o.frete|default:"a combinar" }}</div></div>
+{% if o.observacao %}<p><b>Observação:</b> {{ o.observacao|linebreaksbr }}</p>{% endif %}
+<p class="sub" style="margin-top:28px">Plasti Manaus · Manaus/AM</p></body></html>

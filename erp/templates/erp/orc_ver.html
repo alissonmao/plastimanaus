@@ -1,0 +1,37 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<div class="acoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+  <a class="btn sec" href="{% url 'orc_lista' %}">← Orçamentos</a>
+  {% if o.situacao == "aberto" or o.situacao == "enviado" %}<a class="btn sec" href="{% url 'orc_editar' o.pk %}">Alterar</a>{% endif %}
+  <a class="btn sec" href="{% url 'orc_doc' o.pk %}" target="_blank">Imprimir / PDF</a>
+  <a class="btn sec" href="{% url 'orc_novo' %}?duplicar={{ o.pk }}">Duplicar</a>
+  {% if o.telefone %}<a class="btn sec" target="_blank" href="https://wa.me/55{{ o.telefone|cut:' '|cut:'('|cut:')'|cut:'-' }}?text={{ 'Olá! Segue o orçamento nº '|urlencode }}{{ o.numero }}{{ ' da Plasti Manaus, no valor de '|urlencode }}{{ o.total|brl|urlencode }}{{ '. O PDF vai em anexo.'|urlencode }}">WhatsApp do cliente</a>{% endif %}
+  {% if o.email %}<a class="btn sec" href="mailto:{{ o.email }}?subject={{ 'Orçamento nº '|urlencode }}{{ o.numero }}{{ ' - Plasti Manaus'|urlencode }}">E-mail</a>{% endif %}
+</div>
+<div class="grid g2">
+<div class="card"><h2>{{ o.cliente }}</h2><table>
+<tr><th>Situação</th><td><span class="st {% if o.situacao == 'aprovado' %}ok{% elif o.situacao == 'perdido' or o.situacao == 'cancelado' %}neg{% elif o.situacao == 'enviado' %}warn{% endif %}">{{ o.get_situacao_display }}</span>{% if o.motivo_perda %} · {{ o.motivo_perda }}{% endif %}{% if pedido %} · <a href="{% url 'ped_ver' pedido.pk %}">pedido {{ pedido.numero }}</a>{% endif %}</td></tr>
+<tr><th>CNPJ/CPF</th><td>{{ o.cnpj_cpf }}</td></tr><tr><th>Contato</th><td>{{ o.contato }} {{ o.telefone }} {{ o.email }}</td></tr><tr><th>Cidade</th><td>{{ o.cidade }}</td></tr>
+<tr><th>Vendedor</th><td>{{ o.vendedor }}</td></tr><tr><th>Data / validade</th><td>{{ o.data|date:"d/m/Y" }} · válido até {{ o.validade|date:"d/m/Y" }}{% if o.validade and o.validade < hoje and o.situacao in "aberto enviado" %} <span class="st neg">vencido</span>{% endif %}</td></tr>
+<tr><th>Pagamento / entrega / frete</th><td>{{ o.condicao_pagamento }} · {{ o.prazo_entrega }} · {{ o.frete }}</td></tr>
+{% if o.observacao %}<tr><th>Observação</th><td style="white-space:pre-wrap">{{ o.observacao }}</td></tr>{% endif %}</table></div>
+<div class="card"><h2>O que fazer</h2>
+{% if o.situacao == "aberto" or o.situacao == "enviado" %}
+<form method="post" action="{% url 'orc_acao' o.pk %}" style="margin-bottom:8px">{% csrf_token %}<input type="hidden" name="acao" value="aprovar"><button class="btn">Cliente aprovou → gerar pedido</button></form>
+{% if o.situacao == "aberto" %}<form method="post" action="{% url 'orc_acao' o.pk %}" style="margin-bottom:8px">{% csrf_token %}<input type="hidden" name="acao" value="enviar">
+<select name="meio"><option>WhatsApp</option><option>E-mail</option><option>Em mãos</option></select> <button class="btn sec">Marcar como enviado</button></form>{% endif %}
+<form method="post" action="{% url 'orc_acao' o.pk %}" style="margin-bottom:8px">{% csrf_token %}<input type="hidden" name="acao" value="perder">
+<input name="motivo" list="lmot" placeholder="motivo da perda" required> <button class="btn sec">Perdido</button>
+<datalist id="lmot"><option>Preço</option><option>Prazo de entrega</option><option>Comprou do concorrente</option><option>Desistiu da compra</option><option>Sem retorno do cliente</option><option>Condição de pagamento</option></datalist></form>
+<form method="post" action="{% url 'orc_acao' o.pk %}">{% csrf_token %}<input type="hidden" name="acao" value="cancelar"><button class="btn sec">Cancelar orçamento</button></form>
+{% elif o.situacao == "perdido" or o.situacao == "cancelado" %}
+<form method="post" action="{% url 'orc_acao' o.pk %}">{% csrf_token %}<input type="hidden" name="acao" value="reabrir"><button class="btn sec">Reabrir</button></form>
+{% else %}<p>Aprovado{% if pedido %}: acompanhe pelo <a href="{% url 'ped_ver' pedido.pk %}">pedido {{ pedido.numero }}</a>{% endif %}.</p>{% endif %}
+<h2 style="margin-top:16px">Histórico</h2><table>{% for h in o.historico.all %}<tr><td>{{ h.quando|date:"d/m/Y H:i" }}</td><td>{{ h.quem }}</td><td>{{ h.texto }}</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card"><h2>Itens · {{ o.total|brl }}{% if margem is not None %} · margem {{ margem|pct }}{% endif %}</h2><div class="tabela"><table>
+<tr><th>Produto</th><th class="n">Quantidade</th><th class="n">Kg</th><th class="n">Preço unit.</th><th class="n">Sugerido</th><th class="n">Custo unit.</th><th class="n">Impostos</th><th class="n">Margem</th><th class="n">Total</th></tr>
+{% for i in itens %}<tr><td>{{ i.produto }}</td><td class="n">{{ i.quantidade|num:3 }} {{ i.get_unidade_display }}</td><td class="n">{{ i.kg|num:0 }}</td><td class="n">{{ i.preco|brl }}</td>
+<td class="n" title="{{ i.origem_sugerido }}">{{ i.preco_sugerido|brl }}</td><td class="n">{{ i.custo_unit|brl }}</td><td class="n">{{ i.impostos_pct|num:1 }}%</td>
+<td class="n {% if i.margem is not None and i.margem < 0 %}neg{% endif %}">{{ i.margem|pct }}</td><td class="n">{{ i.total|brl }}</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

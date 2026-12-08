@@ -5,7 +5,7 @@ from . import faturamento as fat
 from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
-from . import auditoria, conciliacao, custos, dda
+from . import auditoria, conciliacao, custos, dda, orcamentos
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
@@ -52,6 +52,18 @@ urlpatterns = [
     path("financeiro/dda/<int:pk>/acao/", dda.acao, name="fin_dda_acao"),
     path("faturamento/notas/", fat.notas, name="fat_notas"),
     path("faturamento/pedidos/", pedidos.lista, name="fat_pedidos"),
+    path("vendas/orcamentos/", orcamentos.lista, name="orc_lista"),
+    path("vendas/orcamentos/novo/", orcamentos.form, name="orc_novo"),
+    path("vendas/orcamentos/funil/", orcamentos.funil, name="orc_funil"),
+    path("vendas/orcamentos/sugestao/", orcamentos.api_sugestao, name="orc_sugestao"),
+    path("vendas/orcamentos/<int:pk>/", orcamentos.ver, name="orc_ver"),
+    path("vendas/orcamentos/<int:pk>/alterar/", orcamentos.form, name="orc_editar"),
+    path("vendas/orcamentos/<int:pk>/documento/", orcamentos.doc, name="orc_doc"),
+    path("vendas/orcamentos/<int:pk>/acao/", orcamentos.acao, name="orc_acao"),
+    path("vendas/pedidos/", orcamentos.ped_lista, name="ped_lista"),
+    path("vendas/pedidos/<int:pk>/", orcamentos.ped_ver, name="ped_ver"),
+    path("vendas/pedidos/<int:pk>/documento/", orcamentos.ped_doc, name="ped_doc"),
+    path("vendas/pedidos/<int:pk>/acao/", orcamentos.ped_acao, name="ped_acao"),
     path("estoque/", estoque.posicao, name="est_posicao"),
     path("estoque/movimentacoes/", estoque.movimentos, name="est_movimentos"),
     path("estoque/produtos/", estoque.produtos, name="est_produtos"),

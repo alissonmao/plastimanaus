@@ -1,0 +1,13 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>De<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label><label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label><button class="btn">Filtrar</button></form>
+<div class="kpis"><div class="kpi"><small>Orçamentos criados</small><b>{{ tot.criados }}</b><small>{{ tot.valor|brl }}</small></div><div class="kpi"><small>Enviados</small><b>{{ tot.enviados }}</b></div>
+<div class="kpi"><small>Aprovados</small><b class="ok">{{ tot.aprovados }}</b><small>{{ tot.aprovado_valor|brl }}</small></div><div class="kpi"><small>Perdidos</small><b class="neg">{{ tot.perdidos }}</b></div><div class="kpi"><small>Ainda abertos</small><b>{{ tot.abertos }}</b></div></div>
+<div class="grid g2">
+<div class="card"><h2>Por vendedor</h2><table><tr><th>Vendedor</th><th class="n">Criados</th><th class="n">Enviados</th><th class="n">Aprovados</th><th class="n">Perdidos</th><th class="n">Conversão</th><th class="n">Aprovado (R$)</th></tr>
+{% for l in linhas %}<tr><td>{{ l.vendedor }}</td><td class="n">{{ l.criados }}</td><td class="n">{{ l.enviados }}</td><td class="n">{{ l.aprovados }}</td><td class="n">{{ l.perdidos }}</td><td class="n">{{ l.conversao|pct|default:"—" }}</td><td class="n">{{ l.aprovado_valor|brl }}</td></tr>
+{% empty %}<tr><td colspan="7">Nenhum orçamento no período.</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>Motivos de perda</h2><table>{% for m, n in motivos %}<tr><td>{{ m }}</td><td class="n">{{ n }}</td></tr>{% empty %}<tr><td>Nenhum orçamento perdido no período.</td></tr>{% endfor %}</table></div>
+</div>
+<p class="helptext">Conversão = aprovados ÷ (aprovados + perdidos), pela data do orçamento.</p>
+{% endblock %}

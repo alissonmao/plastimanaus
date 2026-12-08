@@ -1,0 +1,76 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form method="post" id="orc">{% csrf_token %}
+<div class="card"><h2>Cliente</h2><div class="filtros" style="padding:0">
+  <label style="flex:2 1 320px">Cliente<input name="cliente" list="lcli" value="{{ o.cliente|default:'' }}" required autocomplete="off" id="fcli"></label>
+  <label>CNPJ/CPF<input name="cnpj_cpf" value="{{ o.cnpj_cpf|default:'' }}" id="fcnpj"></label>
+  <label>Contato<input name="contato" value="{{ o.contato|default:'' }}"></label><label>Telefone<input name="telefone" value="{{ o.telefone|default:'' }}"></label>
+  <label>E-mail<input name="email" value="{{ o.email|default:'' }}"></label><label>Cidade<input name="cidade" value="{{ o.cidade|default:'' }}"></label>
+  <label>Vendedor{% if vend_fixo %}<input value="{{ vend_fixo }}" disabled>{% else %}<input name="vendedor" list="lvend" value="{{ o.vendedor|default:'' }}">{% endif %}</label>
+</div><datalist id="lcli">{% for c in clientes %}<option value="{{ c }}">{% endfor %}</datalist><datalist id="lvend">{% for v in vendedores %}<option value="{{ v }}">{% endfor %}</datalist></div>
+<div class="card"><h2>Itens</h2><div class="tabela" style="max-height:none"><table id="itens">
+<tr><th style="min-width:280px">Produto</th><th>Unid.</th><th class="n">Quantidade</th><th class="n">Kg/unid.</th><th class="n">Preço unit.</th><th class="n">Impostos %</th><th class="n">Total</th><th class="n">Margem</th><th></th></tr>
+{% for i in itens %}<tr class="item"><td><input name="produto" list="lprod" value="{{ i.produto }}" class="fprod" style="width:100%"><small class="sug sub">{% if i.origem_sugerido %}Sugerido {{ i.preco_sugerido|brl }} · {{ i.origem_sugerido }}{% endif %}</small></td>
+<td><select name="unidade">{% for k, v in UNIDADES %}<option value="{{ k }}" {% if k == i.unidade %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
+<td><input name="quantidade" value="{{ i.quantidade|num:3 }}" class="n fqt" size="9"></td><td><input name="kg_unidade" value="{{ i.kg_unidade|num:4 }}" class="n fkg" size="7"></td>
+<td><input name="preco" value="{{ i.preco|num:4 }}" class="n fpreco" size="9"></td><td><input name="impostos" value="{{ i.impostos_pct|num:2 }}" class="n fimp" size="5"></td>
+<td class="n ftot"></td><td class="n fmar"></td><td><button type="button" class="btn sec rem">×</button>
+<input type="hidden" name="preco_sugerido" value="{{ i.preco_sugerido|default_if_none:'' }}"><input type="hidden" name="origem" value="{{ i.origem_sugerido }}"><input type="hidden" name="custo_unit" value="{{ i.custo_unit|default_if_none:'' }}" class="fcusto"></td></tr>{% endfor %}
+</table></div><datalist id="lprod">{% for p in produtos %}<option value="{{ p }}">{% endfor %}</datalist>
+<p><button type="button" class="btn sec" id="add">+ Item</button> <b style="float:right">Total: <span id="total">R$ 0,00</span></b></p>
+<p class="helptext">Ao escolher o produto, o sistema sugere o preço (último preço deste cliente, senão a média dos últimos 90 dias) e calcula o custo pelo custo por kg em uso. Margem = (preço sem impostos − custo) ÷ preço.</p></div>
+<div class="card"><h2>Condições</h2><div class="filtros" style="padding:0">
+  <label>Data<input type="date" name="data" value="{{ o.data|default:hoje|date:'Y-m-d' }}"></label><label>Validade<input type="date" name="validade" value="{{ o.validade|default:validade|date:'Y-m-d' }}"></label>
+  <label>Condição de pagamento<input name="condicao_pagamento" value="{{ o.condicao_pagamento|default:'' }}" placeholder="ex.: 28 dias boleto"></label>
+  <label>Prazo de entrega<input name="prazo_entrega" value="{{ o.prazo_entrega|default:'' }}" placeholder="ex.: 7 dias úteis"></label>
+  <label>Frete<select name="frete"><option value=""></option><option value="CIF" {% if o.frete == "CIF" %}selected{% endif %}>CIF (por nossa conta)</option><option value="FOB" {% if o.frete == "FOB" %}selected{% endif %}>FOB (por conta do cliente)</option></select></label>
+  <label style="flex:1 1 100%">Observação<textarea name="observacao" rows="2">{{ o.observacao|default:'' }}</textarea></label></div></div>
+<p><button class="btn">Salvar orçamento</button> <a class="btn sec" href="{% if o.pk %}{% url 'orc_ver' o.pk %}{% else %}{% url 'orc_lista' %}{% endif %}">Voltar</a></p>
+</form>
+<template id="tpl"><tr class="item"><td><input name="produto" list="lprod" class="fprod" style="width:100%"><small class="sug sub"></small></td>
+<td><select name="unidade">{% for k, v in UNIDADES %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></td>
+<td><input name="quantidade" class="n fqt" size="9"></td><td><input name="kg_unidade" class="n fkg" size="7"></td><td><input name="preco" class="n fpreco" size="9"></td>
+<td><input name="impostos" value="{{ impostos|num:2 }}" class="n fimp" size="5"></td><td class="n ftot"></td><td class="n fmar"></td>
+<td><button type="button" class="btn sec rem">×</button><input type="hidden" name="preco_sugerido"><input type="hidden" name="origem"><input type="hidden" name="custo_unit" class="fcusto"></td></tr></template>
+{% endblock %}
+{% block scripts %}<script>
+const CLIENTES = {{ clientes_json|safe }}, URL_SUG = "{{ url_sugestao }}";
+const num = s => { s = String(s || "").trim(); if (!s) return NaN; if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); return parseFloat(s); };
+const br = (v, c = 2) => isNaN(v) ? "" : v.toLocaleString("pt-BR", {minimumFractionDigits: c, maximumFractionDigits: c});
+function recalc() {
+  let tot = 0;
+  document.querySelectorAll("#itens tr.item").forEach(tr => {
+    const q = num(tr.querySelector(".fqt").value), p = num(tr.querySelector(".fpreco").value), imp = num(tr.querySelector(".fimp").value) || 0;
+    const c = num(tr.querySelector(".fcusto").value), t = q * p;
+    tr.querySelector(".ftot").textContent = isNaN(t) ? "" : "R$ " + br(t);
+    const m = (!isNaN(c) && p) ? ((p * (1 - imp / 100) - c) / p) * 100 : NaN;
+    const el = tr.querySelector(".fmar"); el.textContent = isNaN(m) ? "—" : br(m, 1) + "%"; el.className = "n fmar " + (m < 0 ? "neg" : (m < 10 ? "" : "ok"));
+    if (!isNaN(t)) tot += t;
+  });
+  document.getElementById("total").textContent = "R$ " + br(tot);
+}
+async function sugerir(tr) {
+  const prod = tr.querySelector(".fprod").value.trim(); if (!prod) return;
+  const u = URL_SUG + "?cliente=" + encodeURIComponent(document.getElementById("fcli").value) + "&produto=" + encodeURIComponent(prod);
+  const s = await (await fetch(u)).json();
+  if (s.kg_un && !tr.querySelector(".fkg").value) tr.querySelector(".fkg").value = br(parseFloat(s.kg_un), 4);
+  if (s.preco && !tr.querySelector(".fpreco").value) tr.querySelector(".fpreco").value = br(parseFloat(s.preco), 4);
+  tr.querySelector("[name=preco_sugerido]").value = s.preco || ""; tr.querySelector("[name=origem]").value = s.origem || "";
+  tr.querySelector(".fcusto").value = s.custo_unit || "";
+  tr.querySelector(".sug").textContent = s.preco ? `Sugerido R$ ${br(parseFloat(s.preco), 4)} · ${s.origem}` + (s.custo_unit ? ` · custo R$ ${br(parseFloat(s.custo_unit), 4)}` : "") : "Sem histórico de preço para este produto";
+  recalc();
+}
+function ligar(tr) {
+  tr.querySelector(".fprod").addEventListener("change", () => sugerir(tr));
+  tr.querySelectorAll("input").forEach(i => i.addEventListener("input", recalc));
+  tr.querySelector(".rem").addEventListener("click", () => { tr.remove(); recalc(); });
+}
+document.querySelectorAll("#itens tr.item").forEach(ligar);
+document.getElementById("add").addEventListener("click", () => {
+  const tr = document.getElementById("tpl").content.firstElementChild.cloneNode(true);
+  document.querySelector("#itens tbody, #itens").appendChild(tr); ligar(tr); tr.querySelector(".fprod").focus();
+});
+if (!document.querySelector("#itens tr.item")) document.getElementById("add").click();
+document.getElementById("fcli").addEventListener("change", e => { const d = CLIENTES[e.target.value]; if (d && !document.getElementById("fcnpj").value) document.getElementById("fcnpj").value = d; });
+recalc();
+</script>{% endblock %}

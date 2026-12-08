@@ -79,13 +79,19 @@ def _ativo(path, url):
     return path == url or (url != "/" and len(url) > 1 and path.startswith(url))
 
 
-def abas_da_pagina(path):
-    """Abas para o topo da página atual: o grupo que tem a tela aberta (a mais específica)."""
+def grupo_da_pagina(path):
+    """O grupo que tem a tela aberta (a mais específica)."""
     melhor, tam = None, -1
     for chave in GRUPOS:
         for u, _ in abas_do_grupo(chave):
             if _ativo(path, u) and len(u) > tam:
                 melhor, tam = chave, len(u)
+    return melhor
+
+
+def abas_da_pagina(path):
+    """Abas para o topo da página atual."""
+    melhor = grupo_da_pagina(path)
     if melhor is None:
         return None
     abas = abas_do_grupo(melhor)
@@ -100,6 +106,7 @@ def menu(request):
     if not getattr(request, "user", None) or not request.user.is_authenticated:
         return {}
     path = request.path
+    grupo_atual = grupo_da_pagina(path)
     secoes = []
     secretaria = tem_secretaria(request.user)
     for titulo, icone, itens in MENU:
@@ -114,7 +121,7 @@ def menu(request):
                 if not abas:
                     continue
                 url = abas[0][0]
-                ativo = any(_ativo(path, u) for u, _ in abas)
+                ativo = item[1] == grupo_atual
                 links.append(dict(url=url, label=GRUPOS[item[1]][0], ativo=ativo, grupo=True))
                 continue
             rota, rotulo, args = item

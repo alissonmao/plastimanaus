@@ -4,6 +4,8 @@ Espelham as tabelas do projeto Lovable (Supabase), com os mesmos UUIDs,
 para permitir importar os dados existentes sem perder relacionamentos.
 """
 import uuid
+from datetime import date
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -678,6 +680,7 @@ class CustoConfig(models.Model):
     depreciacao = models.DecimalField("depreciação por mês (R$)", max_digits=14, decimal_places=2, default=0)
     provisao = models.DecimalField("provisão de 13º e férias por mês (R$)", max_digits=14, decimal_places=2, default=0)
     meses_media = models.PositiveSmallIntegerField("meses na média", default=3)
+    impostos_venda = models.DecimalField("impostos sobre a venda % (padrão do orçamento)", max_digits=5, decimal_places=2, default=0)
     base_kg = models.CharField("kg de referência", max_length=20, default="extrusao",
                                choices=[("extrusao", "Kg OK da extrusão"), ("todos", "Kg OK de todos os setores")])
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -688,3 +691,141 @@ class CustoConfig(models.Model):
     @classmethod
     def atual(cls):
         return cls.objects.first() or cls.objects.create()
+
+
+# ===================================================================== Orçamentos e pedidos de venda (só no ERP)
+SIT_ORC = [("aberto", "Aberto"), ("enviado", "Enviado ao cliente"), ("aprovado", "Aprovado"), ("perdido", "Perdido"), ("cancelado", "Cancelado")]
+SIT_PED = [("aberto", "Aberto"), ("producao", "Em produção"), ("faturado", "Faturado"), ("entregue", "Entregue"), ("cancelado", "Cancelado")]
+UNIDADES = [("kg", "kg"), ("mil", "milheiro"), ("un", "unidade"), ("cx", "caixa"), ("fd", "fardo"), ("rl", "rolo")]
+
+
+class Orcamento(models.Model):
+    numero = models.PositiveIntegerField("número", unique=True)
+    data = models.DateField(default=date.today)
+    validade = models.DateField(null=True, blank=True)
+    cliente = models.CharField(max_length=300, db_index=True)
+    cnpj_cpf = models.CharField("CNPJ/CPF", max_length=30, blank=True)
+    contato = models.CharField(max_length=120, blank=True)
+    telefone = models.CharField(max_length=40, blank=True)
+    email = models.CharField("e-mail", max_length=200, blank=True)
+    cidade = models.CharField(max_length=120, blank=True)
+    vendedor = models.CharField(max_length=200, blank=True, db_index=True)
+    condicao_pagamento = models.CharField("condição de pagamento", max_length=120, blank=True)
+    prazo_entrega = models.CharField("prazo de entrega", max_length=120, blank=True)
+    frete = models.CharField(max_length=10, blank=True, choices=[("CIF", "CIF (por nossa conta)"), ("FOB", "FOB (por conta do cliente)")])
+    observacao = models.TextField("observação", blank=True)
+    situacao = models.CharField("situação", max_length=12, choices=SIT_ORC, default="aberto", db_index=True)
+    motivo_perda = models.CharField("motivo da perda", max_length=200, blank=True)
+    enviado_em = models.DateTimeField(null=True, blank=True)
+    decidido_em = models.DateTimeField(null=True, blank=True)
+    criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    alterado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "orcamentos"
+        ordering = ["-numero"]
+
+    @property
+    def total(self):
+        return sum((i.total for i in self.itens.all()), Decimal(0))
+
+    @property
+    def kg(self):
+        return sum((i.kg or Decimal(0) for i in self.itens.all()), Decimal(0))
+
+
+class OrcamentoItem(models.Model):
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.CASCADE, related_name="itens")
+    ordem = models.PositiveSmallIntegerField(default=0)
+    produto = models.CharField(max_length=300)
+    unidade = models.CharField(max_length=4, choices=UNIDADES, default="kg")
+    quantidade = models.DecimalField(max_digits=14, decimal_places=3)
+    kg_unidade = models.DecimalField("kg por unidade", max_digits=12, decimal_places=4, null=True, blank=True)
+    preco = models.DecimalField("preço unitário", max_digits=14, decimal_places=4)
+    preco_sugerido = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
+    origem_sugerido = models.CharField(max_length=80, blank=True)
+    custo_unit = models.DecimalField("custo unitário", max_digits=14, decimal_places=4, null=True, blank=True)
+    impostos_pct = models.DecimalField("impostos %", max_digits=5, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = "orcamento_itens"
+        ordering = ["ordem", "id"]
+
+    @property
+    def total(self):
+        return (self.quantidade or 0) * (self.preco or 0)
+
+    @property
+    def kg(self):
+        if self.unidade == "kg":
+            return self.quantidade
+        return (self.quantidade * self.kg_unidade) if self.kg_unidade else None
+
+    @property
+    def margem(self):
+        """(preço sem impostos − custo) ÷ preço."""
+        if not self.preco or self.custo_unit is None:
+            return None
+        liquido = self.preco * (1 - (self.impostos_pct or Decimal(0)) / 100)
+        return (liquido - self.custo_unit) / self.preco
+
+
+class PedidoVenda(models.Model):
+    numero = models.PositiveIntegerField("número", unique=True)
+    orcamento = models.OneToOneField(Orcamento, on_delete=models.SET_NULL, null=True, blank=True, related_name="pedido")
+    data = models.DateField(default=date.today)
+    previsao_entrega = models.DateField("previsão de entrega", null=True, blank=True)
+    cliente = models.CharField(max_length=300, db_index=True)
+    cnpj_cpf = models.CharField("CNPJ/CPF", max_length=30, blank=True)
+    contato = models.CharField(max_length=120, blank=True)
+    telefone = models.CharField(max_length=40, blank=True)
+    cidade = models.CharField(max_length=120, blank=True)
+    vendedor = models.CharField(max_length=200, blank=True, db_index=True)
+    condicao_pagamento = models.CharField("condição de pagamento", max_length=120, blank=True)
+    frete = models.CharField(max_length=10, blank=True)
+    observacao = models.TextField("observação", blank=True)
+    situacao = models.CharField("situação", max_length=12, choices=SIT_PED, default="aberto", db_index=True)
+    nota_fiscal = models.CharField("nota fiscal", max_length=40, blank=True)
+    criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    alterado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "pedidos_venda"
+        ordering = ["-numero"]
+
+    @property
+    def total(self):
+        return sum((i.total for i in self.itens.all()), Decimal(0))
+
+
+class PedidoVendaItem(models.Model):
+    pedido = models.ForeignKey(PedidoVenda, on_delete=models.CASCADE, related_name="itens")
+    ordem = models.PositiveSmallIntegerField(default=0)
+    produto = models.CharField(max_length=300)
+    unidade = models.CharField(max_length=4, choices=UNIDADES, default="kg")
+    quantidade = models.DecimalField(max_digits=14, decimal_places=3)
+    kg_unidade = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True)
+    preco = models.DecimalField("preço unitário", max_digits=14, decimal_places=4)
+
+    class Meta:
+        db_table = "pedido_venda_itens"
+        ordering = ["ordem", "id"]
+
+    @property
+    def total(self):
+        return (self.quantidade or 0) * (self.preco or 0)
+
+
+class HistoricoVenda(models.Model):
+    """O que aconteceu com cada orçamento ou pedido (quem, quando, o quê)."""
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.CASCADE, null=True, blank=True, related_name="historico")
+    pedido = models.ForeignKey(PedidoVenda, on_delete=models.CASCADE, null=True, blank=True, related_name="historico")
+    quando = models.DateTimeField(auto_now_add=True)
+    quem = models.CharField(max_length=150, blank=True)
+    texto = models.CharField(max_length=300)
+
+    class Meta:
+        db_table = "historico_vendas"
+        ordering = ["-quando"]
