@@ -10,14 +10,14 @@
 <a href="?situacao=todos" class="{% if situacao == 'todos' %}on{% endif %}">Todos</a>
 </div>
 <div class="kpis">
-  <div class="kpi"><small>Total em aberto</small><b>{{ k.aberto|brl }}</b></div>
-  <div class="kpi"><small>Atrasado</small><b class="neg">{{ k.atrasado|brl }}</b><small>{{ k.qtd_atrasado }} títulos</small></div>
-  <div class="kpi"><small>Vence hoje</small><b>{{ k.hoje|brl }}</b></div>
-  <div class="kpi"><small>Próximos 7 dias</small><b>{{ k.prox7|brl }}</b></div>
-  <div class="kpi"><small>Próximos 30 dias</small><b>{{ k.prox30|brl }}</b></div>
-  <div class="kpi"><small>{% if receber %}Recebido{% else %}Pago{% endif %} no mês</small><b class="ok">{{ k.quitado_mes|brl }}</b></div>
+  <a class="kpi kpi-link{% if situacao == 'aberto' and janela == '' %} on{% endif %}" href="?situacao=aberto{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Total em aberto</small><b>{{ k.aberto|brl }}</b></a>
+  <a class="kpi kpi-link{% if situacao == 'atrasado' and janela == '' %} on{% endif %}" href="?situacao=atrasado{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Atrasado</small><b class="neg">{{ k.atrasado|brl }}</b><small>{{ k.qtd_atrasado }} títulos</small></a>
+  <a class="kpi kpi-link{% if situacao == 'hoje' and janela == '' %} on{% endif %}" href="?situacao=hoje{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Vence hoje</small><b>{{ k.hoje|brl }}</b></a>
+  <a class="kpi kpi-link{% if situacao == 'avencer' and janela == '7' %} on{% endif %}" href="?situacao=avencer&janela=7{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Próximos 7 dias</small><b>{{ k.prox7|brl }}</b></a>
+  <a class="kpi kpi-link{% if situacao == 'avencer' and janela == '30' %} on{% endif %}" href="?situacao=avencer&janela=30{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Próximos 30 dias</small><b>{{ k.prox30|brl }}</b></a>
+  <a class="kpi kpi-link{% if situacao == 'todos' and janela == 'mes' %} on{% endif %}" href="?situacao=todos&janela=mes{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>{% if receber %}Recebido{% else %}Pago{% endif %} no mês</small><b class="ok">{{ k.quitado_mes|brl }}</b></a>
 </div>
-<form class="card filtros" method="get"><input type="hidden" name="situacao" value="{{ situacao }}">
+<form class="card filtros" method="get"><input type="hidden" name="situacao" value="{{ situacao }}">{% if janela %}<input type="hidden" name="janela" value="{{ janela }}">{% endif %}
   <label>Vencimento de<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label>
   <label>até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label>
   <label>{% if receber %}Cliente{% else %}Fornecedor{% endif %}, documento ou CNPJ<input name="q" value="{{ q }}"></label>
@@ -36,7 +36,7 @@
   <div class="card"><h2>Maiores {% if receber %}devedores{% else %}credores{% endif %}</h2><div class="tabela" style="max-height:340px"><table><tr><th>Nome</th><th class="n">Títulos</th><th class="n">Em aberto</th><th class="n">Atrasado</th></tr>
   {% for n, v in top %}<tr><td><a href="?situacao=aberto&q={{ n|urlencode }}">{{ n|truncatechars:40 }}</a></td><td class="n">{{ v.2 }}</td><td class="n">{{ v.0|brl }}</td><td class="n {% if v.1 %}neg{% endif %}">{{ v.1|brl }}</td></tr>{% endfor %}</table></div></div>
 </div>
-<div class="card"><h2>Títulos ({{ k.qtd }}{% if truncado %}, mostrando 500{% endif %}) · {{ k.total_lista|brl }}</h2><div class="tabela"><table>
+<div class="card" id="titulos"><h2>{% if janela == "7" %}A vencer nos próximos 7 dias · {% elif janela == "30" %}A vencer nos próximos 30 dias · {% elif janela == "mes" %}{% if receber %}Recebido{% else %}Pago{% endif %} no mês · {% endif %}Títulos ({{ k.qtd }}{% if truncado %}, mostrando 500{% endif %}) · {{ k.total_lista|brl }}</h2><div class="tabela"><table>
 <tr><th>Vencimento</th><th>{% if receber %}Cliente{% else %}Fornecedor{% endif %}</th><th>Documento</th><th>Parc.</th><th>Categoria</th><th>Conta</th><th>Situação</th><th class="n">Valor</th><th class="n">{% if receber %}Recebido{% else %}Pago{% endif %}</th><th class="n">Em aberto</th></tr>
 {% for r in rows %}<tr><td>{{ r.vencimento|date:"d/m/Y" }}{% if r.st == 'atrasado' %} <span class="badge neg">{{ r.dias }}d</span>{% elif r.st == 'hoje' %} <span class="badge warn">hoje</span>{% endif %}</td>
 <td><a href="{% url 'fin_titulo' r.pk %}">{{ r.fornecedor|truncatechars:38 }}</a></td><td>{{ r.numero_documento|default:"" }}</td><td>{{ r.parcela|default:"" }}</td><td>{{ r.categoria|truncatechars:28 }}</td><td>{{ r.conta_corrente|default:"" }}</td><td>{{ r.situacao }}</td>

@@ -64,6 +64,16 @@ def contas(request, natureza):
     filtro = {"aberto": lambda r: r.st != "quitado", "atrasado": lambda r: r.st == "atrasado", "hoje": lambda r: r.st == "hoje",
               "avencer": lambda r: r.st == "avencer", "quitado": lambda r: r.st == "quitado", "todos": lambda r: True}[situacao]
     rows = sorted((r for r in todos if filtro(r)), key=lambda r: (r.vencimento, r.fornecedor))
+    # Clique nos cards: "7"/"30" = a vencer nos próximos N dias; "mes" = pago/recebido no mês
+    janela = request.GET.get("janela", "")
+    mes_ini = hoje.replace(day=1)
+    if janela in ("7", "30"):
+        n = int(janela)
+        rows = [r for r in rows if r.st == "avencer" and -n <= r.dias < 0]
+    elif janela == "mes":
+        rows = sorted((r for r in todos if r.data_pagamento and r.data_pagamento >= mes_ini), key=lambda r: (r.data_pagamento, r.fornecedor), reverse=True)
+    else:
+        janela = ""
     if request.GET.get("exportar"):
         return P.xlsx_response([{
             "Vencimento": r.vencimento, "Emissão": r.data_emissao, "Pagamento": r.data_pagamento,
@@ -79,10 +89,9 @@ def contas(request, natureza):
              hoje=sum((r.saldo_aberto for r in abertos if r.st == "hoje"), Z),
              prox7=sum((r.saldo_aberto for r in abertos if r.st == "avencer" and -7 <= r.dias < 0), Z),
              prox30=sum((r.saldo_aberto for r in abertos if r.st == "avencer" and -30 <= r.dias < 0), Z))
-    mes_ini = hoje.replace(day=1)
     k["quitado_mes"] = sum((abs(r.valor_pago) for r in todos if r.data_pagamento and r.data_pagamento >= mes_ini), Z)
     k["qtd"] = len(rows)
-    k["total_lista"] = sum((r.saldo_aberto if situacao != "quitado" else abs(r.valor_pago) for r in rows), Z)
+    k["total_lista"] = sum((abs(r.valor_pago) if situacao == "quitado" or janela == "mes" else r.saldo_aberto for r in rows), Z)
 
     aging = defaultdict(lambda: [0, Z])
     for r in abertos:
@@ -111,7 +120,10 @@ def contas(request, natureza):
             sem[C.chave_periodo(r.vencimento, "semana")] += r.saldo_aberto
     chaves = sorted(sem)
 
-    ctx = dict(titulo="Contas a receber" if receber else "Contas a pagar", receber=receber, k=k, rows=rows[:500],
+    filtros_qs = request.GET.copy()
+    for c in ("situacao", "janela", "exportar"):
+        filtros_qs.pop(c, None)
+    ctx = dict(janela=janela, filtros_qs=filtros_qs.urlencode(), titulo="Contas a receber" if receber else "Contas a pagar", receber=receber, k=k, rows=rows[:500],
                truncado=len(rows) > 500, situacao=situacao, q=busca, de=venc_de, ate=venc_ate, cats=cats, contas_sel=contas_sel,
                op_categorias=sorted({r.categoria for r in todos}), op_contas=sorted({r.conta_corrente for r in todos if r.conta_corrente}),
                aging=aging, top=top, hoje=hoje,
