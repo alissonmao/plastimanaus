@@ -26,6 +26,7 @@
   <div class="angel-balao" hidden><div class="angel-cab"><b>Angel</b><label class="chk"><input type="checkbox" class="angel-conversa"> modo conversa</label><button class="angel-fechar" title="Fechar">×</button></div>
     <div class="angel-log"></div><div class="angel-status"></div></div>
   <button class="angel-mic" title="Aperte e fale com a Angel (ou segure a barra de espaço)">🎙️</button></div>{% endif %}
-{{ rotina_abas|json_script:"rotina-abas" }}<script src="{% static 'js/abas.js' %}?v=1" data-usuario="{{ user.pk }}"></script>
+{{ rotina_abas|json_script:"rotina-abas" }}<script src="{% static 'js/relatorio.js' %}?v=1"></script>
+<script src="{% static 'js/abas.js' %}?v=1" data-usuario="{{ user.pk }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>

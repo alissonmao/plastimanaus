@@ -250,3 +250,18 @@ html.emb .side,html.emb #angel-fab{display:none!important}html.emb main{padding:
 .bol-comp{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 button.link{background:none;border:0;color:var(--primary);cursor:pointer;padding:0 2px;font:inherit}
 @media print{.bol-form,.bol-dda,.bol-comp form,.bol-up,button.link,[data-copiar]{display:none!important}.pag-item{break-inside:avoid}}
+/* PDF e Excel em todas as telas de relatório (static/js/relatorio.js) */
+.rel-bar{display:inline-flex;gap:6px;margin-left:auto;vertical-align:middle}.rel-bar .btn{font-size:13px;padding:5px 10px;font-family:system-ui,sans-serif}
+main h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.so-impressao{display:none}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff}.app{display:block}main{padding:0!important}
+  .side,.abas-sis,.abas-tela,.rel-bar,.nao-imprimir,#angel-fab,h1 .fav,form.filtros,.acoes,.btn,button,input[type=file],.msg{display:none!important}
+  .so-impressao{display:block;border-bottom:2px solid #9a7a1c;margin-bottom:10px;padding-bottom:6px;font-size:11px;color:#444}.so-imp-tit{font-size:15px;font-weight:700;color:#000}
+  main>h1{font-size:18px;margin:0 0 8px}
+  .tabela{max-height:none!important;overflow:visible!important}
+  table{font-size:10.5px;width:100%}th,td{padding:3px 5px!important}tr{break-inside:avoid}thead{display:table-header-group}
+  .card{box-shadow:none!important;border:1px solid #ddd!important;break-inside:auto}.kpis{break-inside:avoid}
+  a{color:inherit!important;text-decoration:none!important}
+}
