@@ -125,6 +125,8 @@ LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "login"
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 20000
 FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+# Anexos (boletos e comprovantes do contas a pagar): fora do Git e fora do /static, só abrem logado
+ARQUIVOS_DIR = Path(os.getenv("ARQUIVOS_DIR", BASE_DIR / "arquivos"))
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

@@ -7,7 +7,7 @@ from .cadastros import CADASTROS
 # Telas parecidas viram abas no topo da página; no menu lateral aparece só o grupo, que leva à primeira aba.
 # Rotas que ainda não existem são puladas sozinhas (os módulos novos entram aqui conforme ficam prontos).
 GRUPOS = {
-    "contas": ("Contas a receber e a pagar", [("fin_receber", "Contas a receber"), ("fin_pagar", "Contas a pagar"),
+    "contas": ("Contas a receber e a pagar", [("fin_receber", "Contas a receber"), ("fin_pagar", "Contas a pagar"), ("fin_pagamentos", "Pagamentos do dia"),
                                              ("fin_atrasados", "Inadimplência"), ("fin_conciliacao", "Conciliação bancária"),
                                              ("fin_dda", "DDA")]),
     "analises": ("Fluxo, DRE e extrato", [("fin_fluxo", "Fluxo de caixa projetado"), ("fin_dre", "DRE gerencial"),

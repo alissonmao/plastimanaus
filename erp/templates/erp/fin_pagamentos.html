@@ -1,0 +1,24 @@
+{% extends "erp/base.html" %}{% load static fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get"><label>Dia<input type="date" name="dia" value="{{ dia|date:'Y-m-d' }}" onchange="this.form.submit()"></label>
+<label>Atrasados<select name="atrasados" onchange="this.form.submit()"><option value="1">Mostrar os atrasados em aberto</option><option value="0" {% if not atrasados %}selected{% endif %}>Só os que vencem no dia</option></select></label>
+<button class="btn sec" type="button" onclick="window.print()">Imprimir</button></form>
+<div class="kpis">
+  <div class="kpi"><small>A pagar{% if atrasados %} (com atrasados){% endif %}</small><b>{{ k.total|brl }}</b><small>{{ k.qtd }} título(s)</small></div>
+  <div class="kpi"><small>Vence {% if dia == hoje %}hoje{% else %}no dia{% endif %}</small><b>{{ k.do_dia|brl }}</b></div>
+  {% if atrasados %}<div class="kpi"><small>Atrasado</small><b class="{% if k.atrasado %}neg{% endif %}">{{ k.atrasado|brl }}</b></div>{% endif %}
+  <div class="kpi"><small>Com código de barras</small><b>{{ k.com_codigo }}</b>{% if k.sem_codigo %}<small class="neg">{{ k.sem_codigo }} boleto(s) sem código</small>{% endif %}</div>
+  <div class="kpi"><small>Pago no dia (baixado no Omie)</small><b>{{ k.pagos|brl }}</b>{% if k.pagos_sem_comp %}<small class="neg">{{ k.pagos_sem_comp }} sem comprovante</small>{% endif %}</div>
+</div>
+<div class="card"><h3>Para pagar</h3>
+{% for t in abertos %}<div class="pag-item">
+  <div class="pag-cab"><div><b>{{ t.fornecedor }}</b> <a href="{% url 'fin_titulo' t.pk %}" class="helptext">ver título</a><div class="helptext">{{ t.categoria }}{% if t.numero_documento %} · doc. {{ t.numero_documento }}{% endif %}{% if t.forma_pagamento %} · {{ t.forma_pagamento }}{% endif %}{% if t.conta_corrente %} · {{ t.conta_corrente }}{% endif %}</div></div>
+  <div class="n"><b style="font-size:17px">{{ t.saldo_aberto|brl }}</b><div>{% if t.vencimento < dia %}<span class="st neg">venceu {{ t.vencimento|date:"d/m" }}</span>{% else %}<span class="st warn">vence {{ t.vencimento|date:"d/m" }}</span>{% endif %}</div></div></div>
+  {% include "erp/_boleto_titulo.html" %}
+</div>{% empty %}<p>Nada para pagar {% if dia == hoje %}hoje{% else %}neste dia{% endif %}.</p>{% endfor %}</div>
+{% if pagos %}<div class="card"><h3>Pagos no dia (baixados no Omie)</h3>
+{% for t in pagos %}<div class="pag-item"><div class="pag-cab"><div><b>{{ t.fornecedor }}</b> <a href="{% url 'fin_titulo' t.pk %}" class="helptext">ver título</a><div class="helptext">{{ t.categoria }}</div></div>
+<div class="n"><b>{{ t.valor_pago|default:t.valor_conta|brl|cut:"-" }}</b></div></div>{% include "erp/_boleto_titulo.html" %}</div>{% endfor %}</div>{% endif %}
+<p class="helptext">O código é conferido pelos dígitos verificadores antes de gravar. O pagamento e a baixa continuam no banco e no Omie; aqui ficam o código e os comprovantes.</p>
+<script src="{% static 'js/boleto.js' %}?v=1"></script>
+{% endblock %}

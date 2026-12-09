@@ -7,7 +7,7 @@ from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
 from . import almoxarifado as alm
-from . import auditoria, compras, conciliacao, custos, dda, frota, orcamentos, whats
+from . import auditoria, boletos, compras, conciliacao, custos, dda, frota, orcamentos, whats
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
@@ -39,6 +39,9 @@ urlpatterns = [
     path("fluxo-caixa/importar/", views.fluxo_importar, name="fluxo_importar"),
     path("financeiro/receber/", fin.receber, name="fin_receber"),
     path("financeiro/pagar/", fin.pagar, name="fin_pagar"),
+    path("financeiro/pagamentos/", boletos.pagamentos, name="fin_pagamentos"),
+    path("financeiro/pagar/anexos/", boletos.acao, name="fin_boleto_acao"),
+    path("financeiro/anexo/<str:tipo>/<int:pk>/", boletos.arquivo, name="fin_arquivo"),
     path("financeiro/titulo/<uuid:pk>/", fin.titulo, name="fin_titulo"),
     path("financeiro/inadimplencia/", fin.atrasados, name="fin_atrasados"),
     path("financeiro/fluxo-projetado/", fin.fluxo_projetado, name="fin_fluxo"),

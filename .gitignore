@@ -16,3 +16,6 @@ whats/auth/
 android/assinatura/
 android/**/build/
 android/.gradle/
+
+# Boletos e comprovantes anexados (ficam só no servidor)
+arquivos/

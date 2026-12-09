@@ -1,0 +1,22 @@
+{% load fmt %}{# Boleto e comprovantes de um título a pagar. Precisa de: t (com chave, boleto, comprovantes, dda?), voltar #}
+<div class="bol">
+{% if t.boleto %}<div class="bol-cod"><div class="bol-linha"><b>{{ t.boleto.linha }}</b>
+  <button class="btn" data-copiar="{{ t.boleto.linha|cut:' '|cut:'.'|cut:'-' }}">Copiar</button></div>
+  <svg class="cod-barras" data-barras="{{ t.boleto.barras }}"></svg>
+  <div class="helptext">{% if t.boleto.valor %}Valor no boleto {{ t.boleto.valor|brl }}{% endif %}{% if t.boleto.vencimento %} · vence {{ t.boleto.vencimento|date:"d/m/Y" }}{% endif %}
+  {% if t.dif %} · <span class="st neg">diferença de {{ t.dif|brl }} para o título</span>{% endif %}
+  · {% if t.boleto.origem == 'ia' %}lido pela IA{% elif t.boleto.origem == 'arquivo' %}lido do PDF{% elif t.boleto.origem == 'dda' %}do DDA{% else %}digitado{% endif %}{% if t.boleto.arquivo %} · <a href="{% url 'fin_arquivo' 'boleto' t.boleto.pk %}" target="_blank">ver boleto</a>{% endif %}
+  <form method="post" action="{% url 'fin_boleto_acao' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="chave" value="{{ t.chave }}"><input type="hidden" name="voltar" value="{{ voltar }}">
+  <button class="link" name="acao" value="tirar_boleto" onclick="return confirm('Tirar o código deste título?')">tirar</button></form></div></div>
+{% else %}
+  {% if t.dda %}<form method="post" action="{% url 'fin_boleto_acao' %}" class="bol-dda">{% csrf_token %}<input type="hidden" name="chave" value="{{ t.chave }}"><input type="hidden" name="fornecedor" value="{{ t.fornecedor }}"><input type="hidden" name="voltar" value="{{ voltar }}"><input type="hidden" name="dda" value="{{ t.dda.pk }}">
+  Achei no DDA: {{ t.dda.beneficiario|truncatechars:30 }} · {{ t.dda.valor_pagar|default:t.dda.valor|brl }} · vence {{ t.dda.venc|date:"d/m" }} <button class="btn" name="acao" value="boleto_dda">Usar este código</button></form>{% endif %}
+  <form method="post" action="{% url 'fin_boleto_acao' %}" enctype="multipart/form-data" class="bol-form">{% csrf_token %}<input type="hidden" name="chave" value="{{ t.chave }}"><input type="hidden" name="fornecedor" value="{{ t.fornecedor }}"><input type="hidden" name="voltar" value="{{ voltar }}">
+  <label class="bol-up">📄 Importar boleto<input type="file" name="arquivo" accept=".pdf,image/*" onchange="this.form.acao.value='boleto_arquivo';this.form.submit()" hidden></label>
+  <input type="hidden" name="acao" value="boleto_codigo"><input name="codigo" placeholder="ou cole a linha digitável" size="34"><button class="btn sec">Gravar código</button></form>
+{% endif %}
+<div class="bol-comp">{% for c in t.comprovantes %}<span class="st ok">📎 <a href="{% url 'fin_arquivo' 'comprovante' c.pk %}" target="_blank">{{ c.nome_arquivo|truncatechars:28 }}</a>
+  <form method="post" action="{% url 'fin_boleto_acao' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="chave" value="{{ t.chave }}"><input type="hidden" name="voltar" value="{{ voltar }}"><input type="hidden" name="pk" value="{{ c.pk }}"><button class="link" name="acao" value="tirar_comprovante" title="Tirar" onclick="return confirm('Tirar este comprovante?')">×</button></form></span> {% endfor %}
+  <form method="post" action="{% url 'fin_boleto_acao' %}" enctype="multipart/form-data" style="display:inline">{% csrf_token %}<input type="hidden" name="chave" value="{{ t.chave }}"><input type="hidden" name="fornecedor" value="{{ t.fornecedor }}"><input type="hidden" name="voltar" value="{{ voltar }}"><input type="hidden" name="acao" value="comprovante">
+  <label class="bol-up sec">📎 Anexar comprovante<input type="file" name="arquivo" multiple accept=".pdf,image/*,.xml" onchange="this.form.submit()" hidden></label></form></div>
+</div>

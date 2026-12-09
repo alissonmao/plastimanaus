@@ -166,6 +166,9 @@ def contas(request, natureza):
     filtros_qs = request.GET.copy()
     for c in ("situacao", "janela", "exportar"):
         filtros_qs.pop(c, None)
+    if not receber:   # marca boleto e comprovantes na lista do contas a pagar
+        from .boletos import anexos
+        anexos(rows[:500])
     ctx = dict(vend_sel=lista_get(request, "vendedor") if receber else [], op_vendedores=sorted({r.vend for r in todos if r.vend}) if receber else [], janela=janela, filtros_qs=filtros_qs.urlencode(), titulo="Contas a receber" if receber else "Contas a pagar", receber=receber, k=k, rows=rows[:500],
                truncado=len(rows) > 500, situacao=situacao, q=busca, de=venc_de, ate=venc_ate, cats=cats, contas_sel=contas_sel,
                op_categorias=sorted({r.categoria for r in todos}), op_contas=sorted({r.conta_corrente for r in todos if r.conta_corrente}),
@@ -187,10 +190,14 @@ def pagar(request):
 def titulo(request, pk):
     r = get_object_or_404(FluxoCaixa, pk=pk)
     r.st = _status(r, date.today())
+    if not r.receber:
+        from .boletos import anexos, sugestoes_dda
+        anexos([r])
+        sugestoes_dda([r])
     outros = list(FluxoCaixa.objects.filter(fornecedor=r.fornecedor).exclude(pk=r.pk).order_by("-data_emissao")[:30])
     if r.receber:
         preencher_vendedor([r, *outros])
-    return render(request, "erp/fin_titulo.html", dict(titulo="Título", r=r, outros=outros))
+    return render(request, "erp/fin_titulo.html", dict(titulo="Título", r=r, outros=outros, voltar=request.get_full_path()))
 
 
 def atrasados(request):

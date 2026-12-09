@@ -1355,3 +1355,36 @@ class PosicaoGps(models.Model):
         db_table = "frota_posicoes"
         ordering = ["em"]
         indexes = [models.Index(fields=["motorista", "em"], name="pos_mot_em")]
+
+
+# ===================================================================== Boletos e comprovantes do contas a pagar
+class BoletoTitulo(models.Model):
+    """Código de barras de um título a pagar. chave = 'omie:<código>' (sobrevive à sincronização, que recria as linhas) ou 'id:<uuid>'."""
+    chave = models.CharField(max_length=60, unique=True)
+    fornecedor = models.CharField(max_length=300, blank=True)
+    barras = models.CharField("código de barras", max_length=44)
+    linha = models.CharField("linha digitável", max_length=60)
+    valor = models.DecimalField("valor no boleto", max_digits=14, decimal_places=2, null=True, blank=True)
+    vencimento = models.DateField("vencimento no boleto", null=True, blank=True)
+    origem = models.CharField(max_length=12, default="digitado")  # arquivo | ia | digitado | dda
+    arquivo = models.CharField(max_length=200, blank=True)
+    nome_arquivo = models.CharField(max_length=200, blank=True)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "fin_boletos"
+
+
+class ComprovanteTitulo(models.Model):
+    chave = models.CharField(max_length=60, db_index=True)
+    fornecedor = models.CharField(max_length=300, blank=True)
+    arquivo = models.CharField(max_length=200)
+    nome_arquivo = models.CharField(max_length=200)
+    observacao = models.CharField(max_length=200, blank=True)
+    por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "fin_comprovantes"
+        ordering = ["em"]
