@@ -41,6 +41,9 @@ INSTALLED_APPS = [
     "secretaria",
 ]
 
+# Abas da Rotina abrem as telas num quadro da própria página: só o próprio site pode emoldurar.
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",

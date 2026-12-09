@@ -4,6 +4,7 @@
 <link rel="icon" href="{% static 'img/logo.png' %}"><link rel="stylesheet" href="{% static 'css/erp.css' %}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="{% static 'js/graficos.js' %}"></script>
+<script>if(window.top!==window.self)document.documentElement.classList.add("emb")</script>
 {% block head %}{% endblock %}
 {% if tem_secretaria %}<script src="{% static 'js/voz.js' %}"></script>{% endif %}
 </head><body><div class="app">
@@ -12,7 +13,6 @@
   {% for sec in menu %}{% if sec.direto %}<a class="direto {% if sec.aberta %}on{% endif %}" href="{{ sec.itens.0.url }}">{{ sec.icone }} {{ sec.titulo }}{% if sec.badge %} <span class="badge">{{ sec.badge }}</span>{% endif %}</a>
   {% else %}<details class="sec" {% if sec.aberta %}open{% endif %}><summary>{{ sec.icone }} {{ sec.titulo }}</summary>
     {% for it in sec.itens %}<a href="{{ it.url }}" class="{% if it.ativo %}on{% endif %}">{{ it.label }}</a>{% endfor %}
-    {% if sec.vazio %}<span class="vazio-menu">Marque a ☆ ao lado do título das telas que você usa no dia a dia.</span>{% endif %}
   </details>{% endif %}{% endfor %}
   <form method="post" action="{% url 'logout' %}">{% csrf_token %}<div class="user">{{ user.get_full_name|default:user.username }} · <button class="btn sec" style="padding:2px 8px">Sair</button></div></form>
 </nav>
@@ -26,5 +26,6 @@
   <div class="angel-balao" hidden><div class="angel-cab"><b>Angel</b><label class="chk"><input type="checkbox" class="angel-conversa"> modo conversa</label><button class="angel-fechar" title="Fechar">×</button></div>
     <div class="angel-log"></div><div class="angel-status"></div></div>
   <button class="angel-mic" title="Aperte e fale com a Angel (ou segure a barra de espaço)">🎙️</button></div>{% endif %}
+{{ rotina_abas|json_script:"rotina-abas" }}<script src="{% static 'js/abas.js' %}?v=1" data-usuario="{{ user.pk }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>

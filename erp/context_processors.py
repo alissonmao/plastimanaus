@@ -151,9 +151,8 @@ def menu(request):
     secoes.insert(1 if secoes and secoes[0]["titulo"] == "Painel" else 0, sino)
     if hoje_sec:
         secoes.insert(0, hoje_sec)
+    # Rotina (telas com ☆): não fica no menu lateral; vira abas no topo do conteúdo (static/js/abas.js), como na Rainha.
     favs = list(request.user.favoritos.all())
-    rotina = [dict(url=f.url, label=f.titulo, ativo=path == f.url) for f in favs]
-    secoes.insert(0, dict(titulo="Rotina", icone="⭐", itens=rotina, aberta=True, direto=False, vazio=not rotina))
     if request.user.is_staff:
         url = reverse("auditoria_omie")
         secoes[-1]["itens"].append(dict(url=url, label="Auditoria Omie", ativo=path.startswith(url)))
@@ -163,4 +162,5 @@ def menu(request):
             secoes[-1]["aberta"] = True
         secoes[-1]["itens"].append(dict(url="/admin/", label="Administração", ativo=False))
     return {"menu": secoes, "tem_secretaria": secretaria, "favorito_atual": any(f.url == path for f in favs),
-            "abas_tela": abas_da_pagina(path)}
+            "abas_tela": abas_da_pagina(path),
+            "rotina_abas": [dict(url=f.url, titulo=f.titulo) for f in favs]}

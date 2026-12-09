@@ -159,7 +159,7 @@ class EmailTest(TestCase):
         outro = User.objects.create_user("beto", password="x")
         self.c.force_login(outro)
         self.assertEqual(self.c.get("/secretaria/email/").status_code, 403)
-        self.assertNotContains(self.c.get("/"), "Secretaria")
+        self.assertNotContains(self.c.get("/", follow=True), "Secretaria")
 
     def test_senha_criptografada_e_teste_de_conexao(self):
         conta = self._conta()
@@ -259,8 +259,9 @@ class PainelTest(EmailTest):
         self.assertContains(r, "💰 Financeiro")
         self.assertContains(r, "Pedido de orçamento")
         self.assertEqual(r.context["tot"]["financeiro"], 2)   # "orçamento" conta como financeiro
-        self.assertContains(self.c.get("/"), 'class="direto')
-        self.assertRedirects(self.c.get("/secretaria/inicio/"), "/secretaria/", fetch_redirect_response=False)
+        self.assertContains(self.c.get("/", follow=True), 'class="direto')
+        self.assertRedirects(self.c.get("/secretaria/inicio/"), "/hoje/", fetch_redirect_response=False)
+        self.assertRedirects(self.c.get("/"), "/hoje/", fetch_redirect_response=False)
 
     def test_classificar(self):
         from .painel import classificar

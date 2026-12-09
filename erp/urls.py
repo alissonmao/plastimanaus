@@ -1,3 +1,4 @@
+from django.views.generic import RedirectView
 from django.http import HttpResponse
 from django.urls import path
 
@@ -24,7 +25,8 @@ urlpatterns = [
     path("problemas/dispensar/", problemas_views.dispensar, name="problemas_dispensar"),
     path("problemas/desfazer/<int:pk>/", problemas_views.desfazer, name="problemas_desfazer"),
     path("sistema/auditoria-omie/", auditoria.tela, name="auditoria_omie"),
-    path("", views.dashboard, name="dashboard"),
+    path("", RedirectView.as_view(pattern_name="hoje", permanent=False), name="raiz"),  # abrir o sistema = tela Hoje
+    path("chao-de-fabrica/", views.dashboard, name="dashboard"),
     path("apontamentos/", views.apontamentos, name="apontamentos"),
     path("apontamentos/novo/", views.apontamento_form, name="apontamento_novo"),
     path("apontamentos/importar/", views.apontamentos_importar, name="apontamentos_importar"),

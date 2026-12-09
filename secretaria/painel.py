@@ -103,5 +103,5 @@ def painel(request):
 
 
 def inicio(request):
-    """Para onde o usuário vai depois do login."""
-    return redirect("sec_painel" if tem_secretaria(request.user) else "hoje")
+    """Ao abrir o sistema (e depois do login) vai sempre para a tela Hoje; a Rotina abre em abas em cima dela."""
+    return redirect("hoje")
