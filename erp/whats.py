@@ -181,11 +181,12 @@ def hook(request):
 
 # ------------------------------------------------------------ quem vê o quê
 def gestor(user):
-    return user.is_staff or ("Vendas" in PB.areas_do_usuario(user) and not PB.vendedor_do_usuario(user))
+    """Só administradores veem o WhatsApp de todos; os demais, só o próprio celular."""
+    return user.is_staff
 
 
 def _dono(request):
-    """O vendedor vê só o dele; gestor escolhe (?u=)."""
+    """Cada um vê só o dele; administrador escolhe (?u=)."""
     if gestor(request.user) and request.GET.get("u"):
         return get_object_or_404(User, pk=request.GET["u"])
     return request.user

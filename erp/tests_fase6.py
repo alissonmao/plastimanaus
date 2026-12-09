@@ -143,3 +143,20 @@ class WhatsTest(TestCase):
             for u in ("/vendas/whatsapp/", "/vendas/whatsapp/conectar/", "/vendas/whatsapp/atendimento/", "/vendas/whatsapp/campanhas/"):
                 self.assertEqual(self.client.get(u).status_code, 200, u)
             self.assertEqual(self.client.get("/vendas/whatsapp/conectar/estado/").json()["status"], "erro")
+
+
+@mock.patch.dict("os.environ", {"WA_TOKEN": TOK})
+class SoAdminVeTodos(TestCase):
+    def test_gerente_de_vendas_ve_so_o_dele(self):
+        from django.contrib.auth.models import Group
+        ger = User.objects.create_user("ger6", "", "x")
+        ger.groups.add(Group.objects.get_or_create(name="Vendas")[0])
+        ana = User.objects.create_user("ana6b", "", "x")
+        c = WaConversa.objects.create(dono=ana, jid="5592977776666@s.whatsapp.net", fone="5592977776666")
+        self.client.force_login(ger)
+        self.assertNotContains(self.client.get(f"/vendas/whatsapp/?u={ana.pk}&c={c.pk}"), "5592977776666")
+        self.assertEqual(self.client.post(f"/vendas/whatsapp/conversa/{c.pk}/", {"acao": "arquivar"}).status_code, 403)
+        self.assertNotContains(self.client.get("/vendas/whatsapp/atendimento/"), "ana6b")
+        adm = User.objects.create_superuser("adm6b", "", "x")
+        self.client.force_login(adm)
+        self.assertContains(self.client.get(f"/vendas/whatsapp/?u={ana.pk}&c={c.pk}"), "5592977776666")
