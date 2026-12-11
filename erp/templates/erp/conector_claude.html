@@ -1,0 +1,18 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<div class="card" style="max-width:820px"><h3>Ligar o ERP ao Claude</h3>
+<p>Com o conector, você pergunta no Claude (site, app do computador ou celular) coisas como "quanto tenho para pagar hoje?" ou "qual cliente mais comprou este mês?" e ele busca a resposta aqui no ERP. <b>Só consulta: não altera nada.</b> Cada pessoa entra com o próprio login e vê só o que já vê no sistema.</p>
+<ol>
+<li>No Claude: <b>Configurações → Conectores → Adicionar conector personalizado</b>.</li>
+<li>Nome: <b>ERP Plasti Manaus</b> · URL: <code id="mcp-url">{{ url }}</code> <button class="btn sec" type="button" onclick="navigator.clipboard.writeText('{{ url }}');this.textContent='Copiado ✓'">Copiar</button></li>
+<li>Clique em <b>Conectar</b>: abre esta tela de login do ERP; entre e clique em <b>Permitir</b>.</li>
+</ol>
+<p class="helptext">Em plano Team ou Enterprise, quem adiciona conector personalizado é o dono da organização no Claude; depois cada pessoa só clica em Conectar. No Claude Code: <code>claude mcp add --transport http erp-plasti {{ url }}</code>.</p></div>
+<div class="card"><h3>Conexões ativas</h3><div class="tabela"><table><tr>{% if request.user.is_staff %}<th>Usuário</th>{% endif %}<th>Aplicativo</th><th>Conectado em</th><th>Último uso</th><th class="n">Consultas</th><th></th></tr>
+{% for t in conexoes %}<tr>{% if request.user.is_staff %}<td>{{ t.usuario.get_full_name|default:t.usuario.username }}</td>{% endif %}<td>{{ t.cliente.nome }}</td><td>{{ t.criado|date:"d/m/Y H:i" }}</td>
+<td>{{ t.ultimo_uso|date:"d/m/Y H:i"|default:"—" }}</td><td class="n">{{ t.usos }}</td>
+<td><form method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ t.pk }}"><button class="btn sec" onclick="return confirm('Desligar esta conexão? O Claude perde o acesso ao ERP até conectar de novo.')">Desconectar</button></form></td></tr>
+{% empty %}<tr><td colspan="6">Nenhuma conexão ainda.</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h3>O que o Claude consegue consultar</h3><div class="tabela"><table><tr><th>Consulta</th><th>O que traz</th></tr>
+{% for f in ferramentas %}<tr><td><code>{{ f.name }}</code></td><td>{{ f.description }}</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

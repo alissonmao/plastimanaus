@@ -7,7 +7,7 @@ from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
 from . import almoxarifado as alm
-from . import auditoria, boletos, compras, conciliacao, custos, dda, frota, orcamentos, whats
+from . import auditoria, boletos, compras, conector, mcp, oauth, conciliacao, custos, dda, frota, orcamentos, whats
 
 urlpatterns = [
     path("favoritos/alternar/", favoritos.alternar, name="favorito_alternar"),
@@ -131,5 +131,15 @@ urlpatterns = [
     path("logistica/manutencoes/", frota.manutencoes, name="frota_manutencoes"),
     path("logistica/abastecimentos/", frota.abastecimentos, name="frota_abastecimentos"),
     path("logistica/custos/", frota.custos, name="frota_custos"),
+    path("mcp", mcp.endpoint, name="mcp"),
+    path("mcp/", mcp.endpoint),
+    path(".well-known/oauth-protected-resource", oauth.recurso),
+    path(".well-known/oauth-protected-resource/<path:resto>", oauth.recurso),
+    path(".well-known/oauth-authorization-server", oauth.servidor),
+    path(".well-known/oauth-authorization-server/<path:resto>", lambda r, resto: oauth.servidor(r)),
+    path("oauth/register", oauth.registrar),
+    path("oauth/authorize", oauth.autorizar, name="oauth_autorizar"),
+    path("oauth/token", oauth.token),
+    path("sistema/conector-claude/", conector.tela, name="conector_claude"),
     path("saude/", lambda r: HttpResponse("ok"), name="saude"),
 ]

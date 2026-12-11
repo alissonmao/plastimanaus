@@ -1,0 +1,10 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<div class="card" style="max-width:620px">
+<h3>O Claude quer consultar o ERP com o seu login</h3>
+<p><b>{{ cliente.nome }}</b> vai poder <b>só consultar</b> (não altera nada) o que o seu usuário já vê no sistema{% if areas %}: {{ areas|join:", " }}{% endif %}.</p>
+<p>Depois de permitir, as respostas voltam para <b>{{ destino }}</b>.{% if loop %} <span class="st warn">Endereço no seu próprio computador (Claude Code): só permita se foi você que pediu agora.</span>{% endif %}</p>
+<p class="helptext">Dá para desconectar a qualquer hora em Sistema → Conector do Claude.</p>
+<form method="post">{% csrf_token %}{% for k, v in campos %}{% if k != "csrfmiddlewaretoken" and k != "decisao" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+<button class="btn" name="decisao" value="permitir">Permitir</button> <button class="btn sec" name="decisao" value="negar">Não permitir</button></form></div>
+{% endblock %}

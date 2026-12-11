@@ -1388,3 +1388,45 @@ class ComprovanteTitulo(models.Model):
     class Meta:
         db_table = "fin_comprovantes"
         ordering = ["em"]
+
+
+# ===================================================================== Conector MCP do Claude (OAuth próprio, só leitura)
+class OAuthCliente(models.Model):
+    """Cliente registrado pelo próprio Claude (Dynamic Client Registration)."""
+    client_id = models.CharField(max_length=64, unique=True)
+    nome = models.CharField(max_length=200, blank=True)
+    redirect_uris = models.JSONField(default=list)
+    criado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "oauth_clientes"
+
+
+class OAuthCodigo(models.Model):
+    codigo_hash = models.CharField(max_length=64, unique=True)
+    cliente = models.ForeignKey(OAuthCliente, on_delete=models.CASCADE)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    redirect_uri = models.CharField(max_length=500)
+    challenge = models.CharField(max_length=128)
+    expira = models.DateTimeField()
+    usado = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "oauth_codigos"
+
+
+class OAuthToken(models.Model):
+    cliente = models.ForeignKey(OAuthCliente, on_delete=models.CASCADE)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="conexoes_claude")
+    acesso_hash = models.CharField(max_length=64, unique=True)
+    acesso_expira = models.DateTimeField()
+    refresh_hash = models.CharField(max_length=64, unique=True)
+    refresh_expira = models.DateTimeField()
+    revogado = models.BooleanField(default=False)
+    criado = models.DateTimeField(auto_now_add=True)
+    ultimo_uso = models.DateTimeField(null=True, blank=True)
+    usos = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "oauth_tokens"
+        ordering = ["-criado"]

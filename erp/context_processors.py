@@ -54,6 +54,7 @@ MENU = [
     ("Cadastros", "🗂️", [("cadastro", v["titulo"], [k]) for k, v in CADASTROS.items()]),
     ("Sistema", "⚙️", [
         ("omie", "Integração Omie", None),
+        ("conector_claude", "Conector do Claude", None),
     ]),
 ]
 
