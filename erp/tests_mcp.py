@@ -108,3 +108,38 @@ class ConectorTest(TestCase):
         self.assertIn("não tem acesso", r["content"][0]["text"])
         fat = json.loads(self._rpc(tok, "tools/call", {"name": "faturamento", "arguments": {}})["result"]["content"][0]["text"])
         self.assertEqual(fat["total"], 0)      # vendedora Bia não vê a venda da Ana
+
+
+class ChavePainelTest(TestCase):
+    """Chave do painel alissonia.cloud (14/12): só o admin gera; entra no /mcp sem OAuth; gerar de novo desliga a anterior."""
+
+    def setUp(self):
+        self.adm = User.objects.create_superuser("admp", "", "x")
+        self.ven = User.objects.create_user("venp", "", "x")
+
+    def _rpc(self, chave, metodo, params=None):
+        return self.client.post("/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": metodo, "params": params or {}}),
+                                content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {chave}")
+
+    def _gerar(self):
+        r = self.client.post("/sistema/conector-claude/", {"acao": "painel"})
+        self.assertEqual(r.status_code, 200)
+        return r.context["chave_painel"]
+
+    def test_chave_do_painel(self):
+        self.client.force_login(self.ven)
+        self.client.post("/sistema/conector-claude/", {"acao": "painel"})
+        self.assertFalse(OAuthToken.objects.exists())
+        self.client.force_login(self.adm)
+        k1 = self._gerar()
+        self.assertTrue(k1.startswith("pm_painel_"))
+        self.assertEqual(self._rpc(k1, "tools/list").status_code, 200)
+        out = self._rpc(k1, "tools/call", {"name": "contas", "arguments": {"tipo": "pagar"}}).json()["result"]
+        self.assertFalse(out["isError"])
+        k2 = self._gerar()
+        self.assertEqual(self._rpc(k1, "tools/list").status_code, 401)
+        self.assertEqual(self._rpc(k2, "tools/list").status_code, 200)
+        t = OAuthToken.objects.get(revogado=False)
+        self.assertEqual(t.cliente.nome, "Painel alissonia.cloud")
+        self.client.post("/sistema/conector-claude/", {"pk": t.pk})   # Desconectar
+        self.assertEqual(self._rpc(k2, "tools/list").status_code, 401)
