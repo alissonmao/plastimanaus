@@ -10,7 +10,7 @@ import requests
 from . import config
 
 log = logging.getLogger(__name__)
-TESTAVEIS = {"ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "ANGEL_WHATSAPP"}
+TESTAVEIS = {"OMIE_APP_KEY", "OMIE_APP_SECRET", "OMIE_301_APP_KEY", "OMIE_301_APP_SECRET", "ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "ANGEL_WHATSAPP"}
 VOZ_EDGE = "pt-BR-FranciscaNeural"
 
 
@@ -21,15 +21,19 @@ class ErroServico(Exception):
 # ---------------------------------------------------------------- testes
 def testar(nome):
     try:
-        if nome in ("OMIE_APP_KEY", "OMIE_APP_SECRET"):
+        if nome.startswith("OMIE_"):
             from erp import omie
-            key, secret = omie.chaves()
+            codigo, ie_esperada = ("301", "06.301.030-5") if nome.startswith("OMIE_301_") else ("201", "06.201.286-0")
+            key, secret = omie.chaves_da(codigo)
             if not (key and secret):
-                return False, "Cadastre as duas: App Key e App Secret do Omie."
-            r = omie.chamar("geral/empresas/", "ListarEmpresas", {"pagina": 1, "registros_por_pagina": 5}, tentativas=1)
-            e = (r.get("empresas_cadastro") or [{}])[0]
-            return True, (f"Omie respondeu: {e.get('razao_social') or e.get('nome_fantasia') or 'empresa'} · CNPJ {e.get('cnpj', '')}"
-                          f" · IE {e.get('inscricao_estadual', '')}.")
+                return False, f"Cadastre as duas da {codigo}: App Key e App Secret do Omie."
+            e = omie.empresa_das_chaves(key, secret)
+            ie = e.get("inscricao_estadual", "")
+            texto = (f"Omie respondeu: {e.get('razao_social') or e.get('nome_fantasia') or 'empresa'} · CNPJ {e.get('cnpj', '')}"
+                     f" · IE {ie}.")
+            if "".join(c for c in ie if c.isdigit()) != "".join(c for c in ie_esperada if c.isdigit()):
+                return False, texto + f" Estas chaves não são da {codigo} (IE {ie_esperada})."
+            return True, texto
         if nome == "ANTHROPIC_API_KEY":
             import anthropic
             k = config.obter(nome)

@@ -24,22 +24,20 @@ def escolher(request):
 
 
 class EmpresaForm(forms.ModelForm):
-    app_key = forms.CharField(label="App Key", required=False, strip=True,
-                              widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "off"}),
-                              help_text="Deixe em branco para manter a atual.")
-    app_secret = forms.CharField(label="App Secret", required=False, strip=True,
-                                 widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "off"}),
-                                 help_text="Deixe em branco para manter a atual.")
-
     class Meta:
         model = EmpresaOmie
         fields = ["codigo", "nome", "inscricao_estadual", "ativa", "ordem"]
 
 
+def _tem_chaves(omie, e):
+    """A 201 usa as chaves gerais do Omie em Integrações; as outras, as com o código delas (ex.: Omie 301)."""
+    return omie.tem_chaves_proprias(e) or (str(e.codigo) == "201" and all(omie.chaves_gerais()))
+
+
 def tela(request):
+    """Lista das empresas. As chaves de cada uma ficam em Sistema → Integrações (Omie 201 e Omie 301)."""
     if not request.user.is_staff:
         raise PermissionDenied
-    from secretaria.configuracoes import _https
     from . import omie
     editar = request.GET.get("editar")
     obj = get_object_or_404(EmpresaOmie, pk=editar) if editar and editar.isdigit() else None
@@ -48,13 +46,16 @@ def tela(request):
         acao = request.POST.get("acao")
         obj = get_object_or_404(EmpresaOmie, pk=request.POST["id"]) if request.POST.get("id") else None
         if acao == "testar" and obj:
-            key, secret = (obj.app_key, obj.app_secret) if obj.chaves_proprias else omie.chaves_gerais()
-            try:
-                info = omie.empresa_das_chaves(key, secret) if key and secret else None
-            except Exception as e:  # mostra o erro do Omie
-                info, erro = None, str(e)
+            with omie.com_empresa(obj):
+                key, secret = omie.chaves() if _tem_chaves(omie, obj) else ("", "")
+            erro, info = "", None
+            if not (key and secret):
+                erro = f"Sem chaves: cadastre as da {obj.codigo} em Sistema → Integrações."
             else:
-                erro = "" if info else "Sem chaves: cadastre a App Key e a App Secret desta empresa."
+                try:
+                    info = omie.empresa_das_chaves(key, secret)
+                except Exception as e:  # mostra o erro do Omie
+                    erro = str(e)
             if info:
                 ie = "".join(c for c in str(info.get("inscricao_estadual") or "") if c.isdigit())
                 bate = ie and ie == obj.ie_digitos
@@ -71,30 +72,12 @@ def tela(request):
             return redirect("empresas_omie")
         if acao == "salvar":
             form = EmpresaForm(request.POST, instance=obj)
-            novas = request.POST.get("app_key", "").strip() or request.POST.get("app_secret", "").strip()
-            if novas and not _https(request):
-                messages.error(request, "Ative o HTTPS para salvar chaves.")
-            elif form.is_valid():
-                emp = form.save(commit=False)
-                if form.cleaned_data["app_key"]:
-                    emp.app_key = form.cleaned_data["app_key"]
-                if form.cleaned_data["app_secret"]:
-                    emp.app_secret = form.cleaned_data["app_secret"]
-                if novas:
-                    emp.testado_em, emp.ultimo_erro = None, ""
-                emp.save()
+            if form.is_valid():
+                emp = form.save()
                 E.limpar_lista()
-                messages.success(request, f"Empresa {emp.codigo} salva." + (" Use Testar para conferir as chaves." if novas else ""))
+                messages.success(request, f"Empresa {emp.codigo} salva.")
                 return redirect("empresas_omie")
-        elif acao == "remover_chaves" and obj:
-            obj.app_key, obj.app_secret = "", ""
-            obj.testado_em = None
-            obj.save()
-            messages.success(request, f"Chaves da {obj.codigo} removidas do ERP. Lembre de revogar também no Omie.")
-            return redirect("empresas_omie")
-    try:
-        gerais = all(omie.chaves_gerais())
-    except Exception:
-        gerais = False
-    return render(request, "erp/empresas_omie.html", dict(
-        titulo="Empresas do Omie", empresas=EmpresaOmie.objects.all(), form=form, obj=obj, gerais=gerais, https=_https(request)))
+    linhas = []
+    for e in EmpresaOmie.objects.all():
+        linhas.append(dict(e=e, chaves=_tem_chaves(omie, e)))
+    return render(request, "erp/empresas_omie.html", dict(titulo="Empresas do Omie", linhas=linhas, form=form, obj=obj))

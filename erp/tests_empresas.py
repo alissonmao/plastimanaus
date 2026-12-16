@@ -54,6 +54,11 @@ class EmpresasTest(TestCase):
         self.e301 = EmpresaOmie.objects.get(codigo="301")
         self.f = FalsoOmie()
 
+    def chaves_301(self):
+        from secretaria import config
+        config.salvar("OMIE_301_APP_KEY", "k301")
+        config.salvar("OMIE_301_APP_SECRET", "s301")
+
     def sincronizar(self):
         f = self.f
         with mock.patch("erp.omie.empresa_das_chaves", side_effect=f.empresa), \
@@ -77,8 +82,7 @@ class EmpresasTest(TestCase):
         self.assertEqual(set(FluxoCaixa.todos.filter(origem="omie").values_list("empresa__codigo", flat=True)), {"201"})
 
     def test_duas_empresas_sincronizam_separadas_com_mesmo_codigo_omie(self):
-        self.e301.app_key, self.e301.app_secret = "k301", "s301"
-        self.e301.save()
+        self.chaves_301()
         self.sincronizar()
         omie_rows = FluxoCaixa.todos.filter(origem="omie")
         self.assertEqual(sorted(omie_rows.values_list("empresa__codigo", "valor_conta")),
@@ -91,8 +95,7 @@ class EmpresasTest(TestCase):
         self.assertEqual(sorted(PedidoOmie.objects.values_list("empresa__codigo", "codigo")), [("201", 55), ("301", 66)])
 
     def test_resposta_vazia_de_uma_empresa_nao_apaga_nada_dela_e_nao_para_a_outra(self):
-        self.e301.app_key, self.e301.app_secret = "k301", "s301"
-        self.e301.save()
+        self.chaves_301()
         self.f.titulos["k301"] = [titulo(i, "-1", f"F{i}") for i in range(30)]
         self.sincronizar()
         self.f.titulos["k301"] = []
@@ -133,18 +136,32 @@ class EmpresasTest(TestCase):
         self.assertEqual(r["Location"], "/")
         self.assertIn("FORNECEDOR A", self.client.get("/financeiro/pagar/?situacao=todos").content.decode())
 
-    def test_tela_de_empresas_guarda_chaves_cifradas(self):
+    def test_integracoes_tem_chaves_da_201_e_da_301(self):
         u = User.objects.create_user("adm", password="x", is_staff=True)
         self.client.force_login(u)
-        self.assertEqual(self.client.get("/omie/empresas/").status_code, 200)
-        dados = dict(acao="salvar", id=self.e301.pk, codigo="301", nome="301", inscricao_estadual="06.301.030-5", ativa="on",
-                     ordem=2, app_key="k301", app_secret="s301")
-        self.client.post("/omie/empresas/", dados, secure=True)
-        self.e301.refresh_from_db()
-        self.assertEqual((self.e301.app_key, self.e301.app_secret), ("k301", "s301"))
-        self.assertNotIn("k301", self.e301.app_key_cifrada)
-        # salvar sem chaves mantém as atuais
-        dados.update(app_key="", app_secret="", nome="Filial")
-        self.client.post("/omie/empresas/", dados, secure=True)
-        self.e301.refresh_from_db()
-        self.assertEqual((self.e301.nome, self.e301.app_key), ("Filial", "k301"))
+        html = self.client.get("/secretaria/integracoes/").content.decode()
+        self.assertIn("Omie 201 (IE 06.201.286-0): App Key", html)
+        self.assertIn("Omie 301 (IE 06.301.030-5): App Key", html)
+        self.assertIn("Omie 301 (IE 06.301.030-5): App Secret", html)
+        html = self.client.get("/omie/empresas/").content.decode()
+        self.assertIn("Sistema → Integrações", html)
+        self.assertEqual(html.count("faltam"), 1)   # a 201 usa as chaves gerais; falta a 301
+        self.chaves_301()
+        self.assertNotIn("faltam", self.client.get("/omie/empresas/").content.decode())
+
+    def test_testar_chave_da_301_confere_inscricao(self):
+        from secretaria import servicos
+        self.chaves_301()
+        with mock.patch("erp.omie.empresa_das_chaves", side_effect=self.f.empresa):
+            ok, msg = servicos.testar("OMIE_301_APP_KEY")
+            self.assertTrue(ok, msg)
+            self.assertIn("06.301.030-5", msg)
+            ok, msg = servicos.testar("OMIE_APP_KEY")   # 201: chaves gerais
+            self.assertTrue(ok, msg)
+        # chaves da 201 coladas no lugar da 301: o teste avisa
+        from secretaria import config
+        config.salvar("OMIE_301_APP_KEY", "k201")
+        with mock.patch("erp.omie.empresa_das_chaves", side_effect=self.f.empresa):
+            ok, msg = servicos.testar("OMIE_301_APP_KEY")
+        self.assertFalse(ok)
+        self.assertIn("não são da 301", msg)

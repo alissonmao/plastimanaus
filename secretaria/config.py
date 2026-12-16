@@ -8,8 +8,10 @@ from django.core.cache import cache
 
 # (nome, título, ajuda, secreto, opcional)
 CHAVES = [
-    ("OMIE_APP_KEY", "Omie: App Key", "No Omie: menu do usuário → Desenvolvedor (ou developer.omie.com.br → Minhas aplicações) → copie a App Key da empresa. Use Testar para ver qual empresa ela abre.", True),
-    ("OMIE_APP_SECRET", "Omie: App Secret", "Na mesma tela do Omie, a App Secret que acompanha a App Key.", True),
+    ("OMIE_APP_KEY", "Omie 201 (IE 06.201.286-0): App Key", "No Omie da empresa 201: menu do usuário → Desenvolvedor (ou developer.omie.com.br → Minhas aplicações) → copie a App Key. Use Testar para conferir a inscrição estadual.", True),
+    ("OMIE_APP_SECRET", "Omie 201 (IE 06.201.286-0): App Secret", "Na mesma tela do Omie da 201, a App Secret que acompanha a App Key.", True),
+    ("OMIE_301_APP_KEY", "Omie 301 (IE 06.301.030-5): App Key", "No Omie da empresa 301: menu do usuário → Desenvolvedor → copie a App Key. Use Testar para conferir a inscrição estadual.", True),
+    ("OMIE_301_APP_SECRET", "Omie 301 (IE 06.301.030-5): App Secret", "Na mesma tela do Omie da 301, a App Secret que acompanha a App Key.", True),
     ("ANTHROPIC_API_KEY", "Anthropic: chave da API", "console.anthropic.com → API Keys. Começa com sk-ant-. Usada na IA (rascunhos, triagem, diário, Angel).", True),
     ("ELEVENLABS_API_KEY", "ElevenLabs: chave da API", "elevenlabs.io → Profile → API Keys. Voz do Angel.", True),
     ("ELEVENLABS_VOICE_ID", "ElevenLabs: ID da voz feminina", "Na biblioteca de vozes, copie o Voice ID da voz escolhida para o Angel.", False),

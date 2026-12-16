@@ -44,11 +44,28 @@ def chaves_gerais() -> tuple[str, str]:
     return config.obter("OMIE_APP_KEY"), config.obter("OMIE_APP_SECRET")
 
 
+def chaves_da(codigo) -> tuple[str, str]:
+    """Chaves de Integrações de uma empresa: 201 usa OMIE_APP_KEY/SECRET; as outras OMIE_<código>_APP_KEY/SECRET."""
+    if str(codigo) == "201":
+        return chaves_gerais()
+    from secretaria import config
+    return config.obter(f"OMIE_{codigo}_APP_KEY"), config.obter(f"OMIE_{codigo}_APP_SECRET")
+
+
 def chaves() -> tuple[str, str]:
     """Chaves da empresa em sincronização (as próprias dela ou, sem elas, as de Integrações)."""
-    if _EMP is not None and _EMP.chaves_proprias:
-        return _EMP.app_key, _EMP.app_secret
+    if _EMP is not None:
+        if _EMP.chaves_proprias:
+            return _EMP.app_key, _EMP.app_secret
+        cod = getattr(_EMP, "codigo", None)
+        if cod and str(cod) != "201" and all(chaves_da(cod)):
+            return chaves_da(cod)
     return chaves_gerais()
+
+
+def tem_chaves_proprias(e) -> bool:
+    """Empresa com chaves só dela: gravadas na empresa ou OMIE_<código>_* em Integrações (a 201 usa as gerais)."""
+    return e.chaves_proprias or (str(e.codigo) != "201" and all(chaves_da(e.codigo)))
 
 
 class com_empresa:
@@ -89,7 +106,7 @@ def empresas_para_sincronizar(saida=print):
     """[(empresa, aviso)] das empresas ativas com chaves. As chaves de Integrações vão para a empresa da inscrição que abrem."""
     from .models import EmpresaOmie
     todas = list(EmpresaOmie.objects.filter(ativa=True))
-    lista = [e for e in todas if e.chaves_proprias]
+    lista = [e for e in todas if tem_chaves_proprias(e)]
     key, secret = chaves_gerais()
     dona = None
     if key and secret:
@@ -97,11 +114,11 @@ def empresas_para_sincronizar(saida=print):
         ie = _digitos(info.get("inscricao_estadual"))
         dona = next((e for e in EmpresaOmie.objects.all() if ie and e.ie_digitos == ie), None)
         if dona is None:  # inscrição não reconhecida: fica com a primeira empresa sem chaves próprias
-            dona = next((e for e in todas if not e.chaves_proprias), None)
+            dona = next((e for e in todas if not tem_chaves_proprias(e)), None)
             if dona:
                 saida(f"Aviso: as chaves de Integrações abrem a inscrição {info.get('inscricao_estadual') or '?'}, que não bate com "
                       f"nenhuma empresa; os dados foram marcados como {dona.codigo}.")
-        if dona is not None and not dona.chaves_proprias and dona.ativa:
+        if dona is not None and not tem_chaves_proprias(dona) and dona.ativa:
             lista.append(dona)
             if dona.razao_social != (info.get("razao_social") or dona.razao_social) or not dona.cnpj:
                 EmpresaOmie.objects.filter(pk=dona.pk).update(razao_social=(info.get("razao_social") or "")[:200],
@@ -141,7 +158,7 @@ def em_andamento() -> bool:
 
 def configurado() -> bool:
     from .models import EmpresaOmie
-    return all(chaves_gerais()) or any(e.chaves_proprias for e in EmpresaOmie.objects.filter(ativa=True))
+    return all(chaves_gerais()) or any(tem_chaves_proprias(e) for e in EmpresaOmie.objects.filter(ativa=True))
 
 
 def chamar(endpoint: str, call: str, param: dict, tentativas: int = 4) -> dict:

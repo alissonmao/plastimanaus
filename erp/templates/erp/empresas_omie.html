@@ -1,20 +1,15 @@
 {% extends "erp/base.html" %}
 {% block conteudo %}
-<div class="card"><p>A Plasti Manaus tem duas empresas no Omie com o mesmo CNPJ, separadas pela <b>inscrição estadual</b>. Cada uma tem as suas chaves da API
-(no Omie da empresa: menu do usuário → Desenvolvedor → App Key e App Secret). A sincronização lê as duas e marca cada lançamento, nota, pedido e item de estoque com o código da empresa.
-No topo das páginas, escolha <b>Todas</b>, <b>201</b> ou <b>301</b>.</p>
-{% if gerais %}<p class="muted">As chaves de Sistema → Integrações continuam valendo: servem para a empresa cuja inscrição estadual elas abrem (descoberto sozinho na sincronização).</p>{% endif %}
-{% if not https %}<div class="msg error">Ative o HTTPS para salvar chaves.</div>{% endif %}</div>
-<div class="card"><div class="tabela"><table><tr><th>Código</th><th>Inscrição estadual</th><th>Razão social / CNPJ</th><th>Chaves</th><th>Teste</th><th>Sincronizar</th><th></th></tr>
-{% for e in empresas %}<tr><td><span class="emp emp-{{ e.codigo }}">{{ e.codigo }}</span> {{ e.nome }}</td><td>{{ e.inscricao_estadual }}</td>
+<div class="card"><p>A Plasti Manaus tem duas empresas no Omie com o mesmo CNPJ, separadas pela <b>inscrição estadual</b>. A sincronização lê as duas e marca cada lançamento, nota, pedido e item de estoque com o código da empresa. No topo das páginas, escolha <b>Todas</b>, <b>201</b> ou <b>301</b>.</p>
+<p>As chaves de cada empresa ficam em {% if user.is_staff %}<a href="{% url 'sec_integracoes' %}">Sistema → Integrações</a>{% else %}Sistema → Integrações{% endif %}: <b>Omie 201</b> e <b>Omie 301</b> (App Key e App Secret de cada uma).</p></div>
+<div class="card"><div class="tabela"><table><tr><th>Código</th><th>Inscrição estadual</th><th>Razão social / CNPJ</th><th>Chaves (Integrações)</th><th>Teste</th><th>Sincronizar</th><th></th></tr>
+{% for l in linhas %}{% with e=l.e %}<tr><td><span class="emp emp-{{ e.codigo }}">{{ e.codigo }}</span>{% if e.nome != e.codigo %} {{ e.nome }}{% endif %}</td><td>{{ e.inscricao_estadual }}</td>
 <td>{{ e.razao_social|default:"—" }}{% if e.cnpj %}<br><small class="muted">{{ e.cnpj }}</small>{% endif %}</td>
-<td>{% if e.chaves_proprias %}próprias (••••){% elif gerais %}de Integrações, se forem desta inscrição{% else %}<span class="neg">sem chaves</span>{% endif %}</td>
+<td>{% if l.chaves %}cadastradas{% else %}<span class="neg">faltam</span>{% endif %}</td>
 <td>{% if e.testado_em %}<span class="ok">ok {{ e.testado_em|date:"d/m H:i" }}</span>{% elif e.ultimo_erro %}<span class="neg">{{ e.ultimo_erro }}</span>{% else %}—{% endif %}</td>
 <td>{% if e.ativa %}sim{% else %}não{% endif %}</td>
-<td style="white-space:nowrap"><form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="id" value="{{ e.pk }}"><button class="btn sec" name="acao" value="testar">Testar</button>
-{% if e.chaves_proprias %}<button class="btn sec" name="acao" value="remover_chaves" onclick="return confirm('Remover as chaves da {{ e.codigo }} do ERP?')">Remover chaves</button>{% endif %}</form>
-<a class="btn sec" href="?editar={{ e.pk }}">Editar</a></td></tr>{% endfor %}</table></div>
-<p><a class="btn sec" href="?nova=1">Nova empresa</a></p></div>
+<td style="white-space:nowrap"><form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="id" value="{{ e.pk }}"><button class="btn sec" name="acao" value="testar">Testar</button></form>
+<a class="btn sec" href="?editar={{ e.pk }}">Editar</a></td></tr>{% endwith %}{% endfor %}</table></div></div>
 {% if form %}<div class="card"><h2>{% if obj %}Empresa {{ obj.codigo }}{% else %}Nova empresa{% endif %}</h2>
 <form method="post" class="form">{% csrf_token %}<input type="hidden" name="acao" value="salvar">{% if obj %}<input type="hidden" name="id" value="{{ obj.pk }}">{% endif %}
 {{ form.as_p }}<button class="btn">Salvar</button> <a class="btn sec" href="{% url 'empresas_omie' %}">Cancelar</a></form></div>{% endif %}
