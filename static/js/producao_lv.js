@@ -48,7 +48,7 @@
   function pivo(rs, dias, dim = "maquina", metr = "kg", rot) {
     if (metr === "horas") rs = rs.filter(e => e.cap != null && e.cap > 0);
     const nomes = [...new Set(rs.map(e => e[dim]))].sort(dim === "turno" ? cmpTurno : undefined);
-    return { machines: nomes.map(n => { const i = rs.filter(e => e[dim] === n); return { name: n, code: dim === "turno" ? n : i[0]?.maquinaCodigo ?? "", total: tot(i), days: Object.fromEntries(dias.map(d => [d, tot(i.filter(t => t.data === d))])) }; }),
+    return { machines: nomes.map(n => { const i = rs.filter(e => e[dim] === n); return { name: n, code: dim === "turno" ? n : i[0]?.maquinaCodigo ?? "", setor: i[0]?.setor ?? "", total: tot(i), days: Object.fromEntries(dias.map(d => [d, tot(i.filter(t => t.data === d))])) }; }),
       total: tot(rs), days: dias.map(d => ({ day: d, name: rot(d), total: tot(rs.filter(e => e.data === d)) })) }; }
   function serieDias(p, perdas, media, metr) {
     const ch = metr === "horas" ? (perdas ? "horasPerdas" : "horasOk") : perdas ? "perdas" : "ok", geral = e => metr === "horas" ? e.horasOk + e.horasPerdas : e.total, chP2 = metr === "horas" ? "horasPerdas" : "perdas";
@@ -94,15 +94,15 @@
 
   // ---------- gráfico por máquina/turno × dia
   function grafDias(id, setor, p, perdas, dim, metr) {
-    const cor = t => dim === "turno" ? corTurno(t) : corMaquina(setor, t), dados = serieDias(p, perdas, true, metr);
+    const cor = m => dim === "turno" ? corTurno(m.code) : corMaquina(m.setor || setor, m.code), dados = serieDias(p, perdas, true, metr);
     if (!p.machines.length) return;
     const horas = metr === "horas", topo = horas ? Math.max(24, ...dados.map(e => e.totalGeral)) * 1.15 : Math.max(1, ...dados.map(e => e.totalKg)) * 1.15;
     const ds = p.machines.map((m, i) => ({ label: m.name, data: dados.map(d => d.values[m.name] ?? 0), stack: "m", maxBarThickness: 64,
-      backgroundColor: dados.map(d => d.isAverage ? misturar(cor(m.code), .3) : cor(m.code)), borderColor: dados.map(d => d.isAverage ? cor(m.code) : dim === "turno" ? "#fff" : "transparent"),
+      backgroundColor: dados.map(d => d.isAverage ? misturar(cor(m), .3) : cor(m)), borderColor: dados.map(d => d.isAverage ? cor(m) : dim === "turno" ? "#fff" : "transparent"),
       borderWidth: dados.map(d => d.isAverage ? 1.5 : dim === "turno" ? 1 : 0),
       ...(!horas && i === p.machines.length - 1 ? { tamRotulo: 11, offRotulo: 6, corRotulo: () => perdas ? LOSS : C.fg, rotulo: j => perdas ? [`${K(dados[j].totalKg)} kg`, U1(dados[j].totalKg, dados[j].totalGeral)] : K(dados[j].totalKg) } : {}) }));
     if (horas) p.machines.forEach((m, i) => ds.push({ label: `Perdas ${m.name}`, data: dados.map(d => d.lossValues[m.name] ?? 0), stack: "m", maxBarThickness: 64,
-      backgroundColor: dados.map(d => hachura(cor(m.code), "#d24c49", d.isAverage ? .7 : 1)), borderColor: dados.map(d => d.isAverage ? cor(m.code) : "#fff"), borderWidth: dados.map(d => d.isAverage ? 1.5 : 1),
+      backgroundColor: dados.map(d => hachura(cor(m), "#d24c49", d.isAverage ? .7 : 1)), borderColor: dados.map(d => d.isAverage ? cor(m) : "#fff"), borderWidth: dados.map(d => d.isAverage ? 1.5 : 1),
       ...(i === p.machines.length - 1 ? { tamRotulo: 11, corRotulo: () => LOSS, rotulo: j => `${fmt.num(dados[j].totalLoss, 1, 1)} h` } : {}) }));
     const un = horas ? "h" : null, f = v => horas ? fmt.num(v, 1, 1) : c2(v);
     novo(id, { type: "bar", data: { labels: dados.map(d => d.name), datasets: ds },
@@ -181,8 +181,15 @@
     const rkOP = agrupar(j.filter(e => e.total > 0), e => e.op ?? "").sort((a, b) => b.ok - a.ok).slice(0, 10).map(t => ({ ...t, cliente: t.grupo !== "(vazio)" ? opCli(t.grupo) : "" }));
     document.getElementById("subtitulo").textContent = `${W.n} apontamento(s) no período`;
     let n = 0; const id = () => `g${++n}`;
-    const blocosSetor = (dim) => SETORES_FIXOS.map(s => { const p = (dim === "turno" ? pivT : pivM).get(s) ?? vazioP, a = id(), b = id();
-      return { html: `<div class="lv-g xl2">${cardDias(s, p, false, dim, "kg", a)}${cardDias(s, p, true, dim, "kg", b)}</div>`, draw: () => { grafDias(a, s, p, false, dim, "kg"); grafDias(b, s, p, true, dim, "kg"); } }; });
+    const parSetor = (s, p, dim) => { const a = id(), b = id();
+      return { html: `<div class="lv-g xl2">${cardDias(s, p, false, dim, "kg", a)}${cardDias(s, p, true, dim, "kg", b)}</div>`, draw: () => { grafDias(a, s, p, false, dim, "kg"); grafDias(b, s, p, true, dim, "kg"); } }; };
+    // Extrusão Plastar + Carnevalli somadas, cada máquina com a cor do seu gráfico de setor (vem logo abaixo da Carnevalli)
+    const EXTRUSAO_JUNTAS = ["Extrusão Plastar", "Extrusão Carnevalli"];
+    const pivExt = pivo(Kp.filter(t => EXTRUSAO_JUNTAS.includes(t.setor)), dias, "maquina", "kg", rot);
+    pivExt.machines.sort((x, y) => EXTRUSAO_JUNTAS.indexOf(x.setor) - EXTRUSAO_JUNTAS.indexOf(y.setor) || x.name.localeCompare(y.name));
+    const blocosSetor = (dim) => SETORES_FIXOS.flatMap(s => { const bl = [parSetor(s, (dim === "turno" ? pivT : pivM).get(s) ?? vazioP, dim)];
+      if (dim === "maquina" && s === "Extrusão Carnevalli") bl.push(parSetor("Extrusão Plastar + Carnevalli (acumulado)", pivExt, dim));
+      return bl; });
     const bM = blocosSetor("maquina"), bT = blocosSetor("turno");
     const ids = { pm: id(), ls: id(), pt: id(), pf: id(), pc: id(), comp: id(), ut: id() };
     corpo.innerHTML = `<div class="lv-kg g3 md7">${kpi("Produzido OK", c2(W.ok), { sub: "kg" })}${kpi("Perdas", c2(W.perdas), { tom: "loss", sub: "kg (apara + alça + borra)" })}
