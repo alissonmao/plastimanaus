@@ -18,7 +18,7 @@
 </div>
 <div class="card"><h2>Movimentações · {{ n }}</h2>
   <div class="tabela" style="max-height:65vh"><table><tr><th>Data</th><th>Produto</th><th>Local</th><th>Origem</th><th>Nota</th><th>Pedido / OP</th><th class="n">Quantidade</th><th class="n">Saldo depois</th><th class="n">Custo médio</th></tr>
-  {% for m in movs %}<tr {% if m.cancelado %}style="opacity:.55"{% endif %}><td>{{ m.data|date:"d/m/Y" }}</td><td class="cli est" title="{{ m.descricao }}">{{ m.descricao }}</td><td>{{ m.local|default:"—" }}</td>
+  {% for m in movs %}<tr {% if m.cancelado %}style="opacity:.55"{% endif %}><td>{{ m|emp }}{{ m.data|date:"d/m/Y" }}</td><td class="cli est" title="{{ m.descricao }}">{{ m.descricao }}</td><td>{{ m.local|default:"—" }}</td>
     <td>{{ m.origem_desc|default:"—" }}{% if m.cancelado %} <span class="tg ped-cancelado">cancelado</span>{% endif %}{% if m.devolucao %} <span class="tg ped-faturar">devolução</span>{% endif %}</td>
     <td>{{ m.documento|default:"—" }}</td><td>{{ m.pedido|default:"—" }}</td>
     <td class="n {% if m.quantidade < 0 %}neg{% else %}ok{% endif %}">{% if m.quantidade > 0 %}+{% endif %}{{ m.quantidade|num:0 }}</td><td class="n">{{ m.saldo|num:0 }}</td><td class="n">{{ m.custo_medio|brl }}</td></tr>

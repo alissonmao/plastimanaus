@@ -19,7 +19,8 @@ CACHE_SEG = 300
 
 
 def _chave(user):
-    return f"problemas-criticos-{user.pk}"
+    from .empresas import sufixo
+    return f"problemas-criticos-{user.pk}{sufixo()}"
 
 
 def _versao():
@@ -32,7 +33,8 @@ def _invalidar():
 
 
 def _chave_res(user):
-    return f"problemas-res-{user.pk}-{_versao()}"
+    from .empresas import sufixo
+    return f"problemas-res-{user.pk}-{_versao()}{sufixo()}"
 
 
 def _recalcular(user):
@@ -78,7 +80,8 @@ def _recalcular_fundo(user):
         finally:
             cache.delete(f"{_chave(user)}-rodando")
             connection.close()
-    threading.Thread(target=rodar, daemon=True).start()
+    import contextvars
+    threading.Thread(target=contextvars.copy_context().run, args=(rodar,), daemon=True).start()  # leva junto o filtro de empresa
 
 
 def criticos(user):

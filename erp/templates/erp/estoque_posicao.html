@@ -18,7 +18,7 @@
 </form>
 <div class="card"><h2>Saldos · {{ n }}{% if n != total %} de {{ total }}{% endif %} · {{ valor_filtro|brl }}</h2>
   <div class="tabela" style="max-height:65vh"><table><tr>{% for c in cab %}<th class="{% if forloop.counter > 4 %}n{% endif %}"><a class="ord" href="{{ c.url }}">{{ c.t }} {{ c.seta }}</a></th>{% endfor %}</tr>
-  {% for e in itens %}<tr><td>{{ e.codigo }}</td><td class="cli est" title="{{ e.descricao }}">{{ e.descricao }}</td><td>{{ e.familia|default:"—" }}</td><td>{{ e.local }}</td>
+  {% for e in itens %}<tr><td>{{ e|emp }}{{ e.codigo }}</td><td class="cli est" title="{{ e.descricao }}">{{ e.descricao }}</td><td>{{ e.familia|default:"—" }}</td><td>{{ e.local }}</td>
     <td class="n {% if e.abaixo %}neg{% endif %}" {% if e.abaixo %}title="Abaixo do mínimo"{% endif %}>{{ e.saldo|num:0 }} {{ e.unidade }}</td><td class="n">{{ e.reservado|num:0 }}</td><td class="n">{{ e.pendente|num:0 }}</td>
     <td class="n">{% if e.minimo %}{{ e.minimo|num:0 }}{% else %}–{% endif %}</td>
     <td class="n">{{ e.custo_medio|brl }}{% if e.suspeito %} <span class="tg ped-faturar" title="Custo médio zerado ou muito abaixo do preço de venda ({{ e.preco|brl }}): corrija o custo no Omie">custo?</span>{% endif %}</td>

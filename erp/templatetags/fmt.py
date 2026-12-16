@@ -49,3 +49,16 @@ def get_item(d, k):
         return d.get(k, "")
     except AttributeError:
         return ""
+
+
+@register.filter
+def emp(obj):
+    """Etiqueta com o código da empresa do Omie (201, 301) — só quando há mais de uma empresa."""
+    from django.utils.html import format_html
+
+    from erp import empresas
+    eid = obj.get("empresa_id") if isinstance(obj, dict) else getattr(obj, "empresa_id", None)
+    if not eid or len(empresas.lista()) < 2:
+        return ""
+    c = empresas.codigo_de(eid)
+    return format_html('<span class="emp emp-{}" title="Empresa {}">{}</span> ', c, c, c) if c else ""

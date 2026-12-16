@@ -11,7 +11,7 @@
 <div class="card"><h2>Produtos · {{ n }}{% if n != total %} de {{ total }}{% endif %}</h2>
   <p class="sub">{{ n_ativos }} produtos ativos · {{ n_sem_minimo }} ativos sem estoque mínimo cadastrado no Omie</p>
   <div class="tabela" style="max-height:65vh"><table><tr>{% for c in cab %}<th class="{% if forloop.counter > 6 %}n{% endif %}"><a class="ord" href="{{ c.url }}">{{ c.t }} {{ c.seta }}</a></th>{% endfor %}</tr>
-  {% for p in prods %}<tr {% if p.inativo %}style="opacity:.55"{% endif %}><td>{{ p.codigo }}</td><td class="cli" title="{{ p.descricao }}">{{ p.descricao }}{% if p.inativo %} <span class="tg ped-cancelado">inativo</span>{% endif %}</td>
+  {% for p in prods %}<tr {% if p.inativo %}style="opacity:.55"{% endif %}><td>{{ p|emp }}{{ p.codigo }}</td><td class="cli" title="{{ p.descricao }}">{{ p.descricao }}{% if p.inativo %} <span class="tg ped-cancelado">inativo</span>{% endif %}</td>
     <td>{{ p.familia|default:"—" }}</td><td>{{ p.tipo_item|default:"—" }}</td><td>{{ p.unidade }}</td><td>{{ p.ncm|default:"—" }}</td>
     <td class="n">{{ p.peso_liquido|num:3 }}</td><td class="n">{% if p.estoque_minimo %}{{ p.estoque_minimo|num:0 }}{% else %}–{% endif %}</td>
     <td class="n">{{ p.preco|brl }}</td><td class="n">{% if p.saldo %}{{ p.saldo|num:0 }}{% else %}–{% endif %}</td></tr>

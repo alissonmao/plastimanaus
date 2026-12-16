@@ -273,7 +273,8 @@ def vendas(request):
         from django.db.models import Count, Max
         a = Venda.todos.aggregate(n=Count("id"), c=Max("created_at"))
         n_esc = Venda.todos.filter(sobreposto=True).count()
-        chave = f"vendas-pacote-{a['n']}-{a['c'].timestamp() if a['c'] else 0}-{n_esc}"
+        from .empresas import sufixo
+        chave = f"vendas-pacote-{a['n']}-{a['c'].timestamp() if a['c'] else 0}-{n_esc}{sufixo()}"
         ctx = cache.get(chave)
         if ctx is None:
             rows = list(Venda.objects.all().order_by("data", "id"))

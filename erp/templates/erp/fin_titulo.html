@@ -1,8 +1,8 @@
-{% extends "erp/base.html" %}{% load static fmt %}
+{% extends "erp/base.html" %}{% load fmt %}{% load static fmt %}
 {% block conteudo %}
 <div class="acoes"><a class="btn sec" href="{% if r.receber %}{% url 'fin_receber' %}{% else %}{% url 'fin_pagar' %}{% endif %}">← Voltar</a></div>
 <div class="grid g2"><div class="card"><h2>{% if r.receber %}Conta a receber{% else %}Conta a pagar{% endif %}</h2><table>
-<tr><th>{% if r.receber %}Cliente{% else %}Fornecedor{% endif %}</th><td>{{ r.fornecedor }}</td></tr>
+<tr><th>{% if r.receber %}Cliente{% else %}Fornecedor{% endif %}</th><td>{{ r|emp }}{{ r.fornecedor }}</td></tr>
 <tr><th>CNPJ/CPF</th><td>{{ r.cnpj_cpf|default:"" }}</td></tr>
 {% if r.receber %}<tr><th>Vendedor</th><td>{{ r.vend|default:"—" }}{% if r.vend_origem %} <small class="mut">(deduzido {{ r.vend_origem }})</small>{% endif %}</td></tr>{% endif %}
 <tr><th>Documento / parcela</th><td>{{ r.numero_documento|default:"" }} {{ r.parcela|default:"" }}</td></tr>

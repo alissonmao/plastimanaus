@@ -1,4 +1,4 @@
-{% extends "erp/base.html" %}
+{% extends "erp/base.html" %}{% load fmt %}
 {% block conteudo %}
 <p class="helptext" style="max-width:820px">O ERP lê o Omie de hora em hora (7h às 19h) e registra aqui tudo o que mudou lá desde a leitura anterior:
 títulos novos, alterados (campo por campo) e excluídos. Os registros não podem ser apagados.
@@ -17,7 +17,7 @@ títulos novos, alterados (campo por campo) e excluídos. Os registros não pode
 <div class="card"><div class="tabela" style="max-height:none"><table>
 <tr><th>Detectado</th><th>Tipo</th><th>Fornecedor/cliente</th><th>Documento</th><th class="num">Valor</th><th>Campo</th><th>Antes</th><th>Depois</th><th>Quem (Omie)</th></tr>
 {% for r in lista %}<tr class="{% if r.sensivel %}aud-sens{% endif %}" title="{{ r.motivo }}">
-<td>{{ r.detectado_em|date:"d/m H:i" }}</td>
+<td>{{ r|emp }}{{ r.detectado_em|date:"d/m H:i" }}</td>
 <td><span class="tag {% if r.tipo == 'excluido' %}erro{% elif r.tipo == 'novo' %}ok{% endif %}">{{ r.get_tipo_display }}</span>{% if r.sensivel %}<br><small class="neg">⚠ {{ r.motivo }}</small>{% endif %}</td>
 <td>{{ r.parte }}<br><small class="helptext">{% if r.natureza == 'receber' %}a receber{% else %}a pagar{% endif %} · cód. {{ r.chave }}</small></td>
 <td>{{ r.documento }}</td><td class="num">{{ r.valor|floatformat:2 }}</td><td>{{ r.campo_nome }}</td>

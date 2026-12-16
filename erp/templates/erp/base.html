@@ -17,6 +17,7 @@
   <form method="post" action="{% url 'logout' %}">{% csrf_token %}<div class="user">{{ user.get_full_name|default:user.username }} · <button class="btn sec" style="padding:2px 8px">Sair</button></div></form>
 </nav>
 <main class="{% block main_classe %}{% endblock %}">
+  {% if empresas_omie %}<nav class="emp-sel nao-imprimir" aria-label="Empresa"><a href="{% url 'empresa_escolher' %}?next={{ request.get_full_path|urlencode }}" class="{% if not empresa_sel %}on{% endif %}">Todas</a>{% for e in empresas_omie %}<a href="{% url 'empresa_escolher' %}?e={{ e.id }}&next={{ request.get_full_path|urlencode }}" class="{% if empresa_sel == e.id %}on{% endif %}" title="Só a empresa {{ e.codigo }}">{{ e.codigo }}</a>{% endfor %}</nav>{% endif %}
   {% block titulo_pagina %}<h1>{{ titulo }}<form method="post" action="{% url 'favorito_alternar' %}" class="fav">{% csrf_token %}<input type="hidden" name="url" value="{{ request.path }}"><input type="hidden" name="titulo" value="{{ titulo }}"><button title="{% if favorito_atual %}Tirar da Rotina{% else %}Colocar na Rotina{% endif %}" class="{% if favorito_atual %}on{% endif %}">{% if favorito_atual %}★{% else %}☆{% endif %}</button></form></h1>{% endblock %}
   {% if abas_tela %}<nav class="tabs abas-tela">{% for a in abas_tela %}<a href="{{ a.url }}" class="{% if a.ativo %}on{% endif %}">{{ a.label }}</a>{% endfor %}</nav>{% endif %}
   {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}

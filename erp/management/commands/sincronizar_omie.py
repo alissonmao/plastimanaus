@@ -38,21 +38,8 @@ class Command(BaseCommand):
                 raise CommandError("Já existe uma sincronização em andamento")
             reg = SincronizacaoOmie.objects.create(de=de, ate=ate, usuario=usuario)
         try:
-            msg = omie.sincronizar(de, ate, fluxo=so != "vendas", vendas=so != "fluxo", saida=self.stdout.write, registro=reg)
+            msg = self._todas(de, ate, so, reg)
             reg.status, reg.mensagem = "ok", msg
-            if so != "vendas":
-                try:
-                    omie.atualizar_saldos(saida=self.stdout.write)
-                except Exception as e:  # saldo é complemento: não derruba a sincronização
-                    self.stderr.write(f"Saldos das contas: {e}")
-                try:
-                    omie.sincronizar_pedidos(saida=self.stdout.write)
-                except Exception as e:  # pedidos também são complemento
-                    self.stderr.write(f"Pedidos de venda: {e}")
-                try:
-                    omie.sincronizar_estoque(saida=self.stdout.write)
-                except Exception as e:  # estoque também é complemento
-                    self.stderr.write(f"Estoque: {e}")
         except Exception as e:  # registra o erro para aparecer na tela
             reg.status, reg.mensagem = "erro", str(e)[:2000]
             raise CommandError(str(e))
@@ -60,3 +47,33 @@ class Command(BaseCommand):
             reg.fim = timezone.now()
             reg.save()
         self.stdout.write(self.style.SUCCESS(f"{de:%d/%m/%Y} a {ate:%d/%m/%Y}: {msg}"))
+
+    def _todas(self, de, ate, so, reg):
+        """Uma empresa de cada vez (201, 301...). Erro numa não impede a outra; a mensagem junta as duas."""
+        avisos = []
+        empresas, dona = omie.empresas_para_sincronizar(saida=avisos.append)
+        if not empresas:
+            raise CommandError("Nenhuma empresa com chaves do Omie. Cadastre em Sistema → Empresas do Omie.")
+        if dona is not None:
+            n = omie.adotar_sem_empresa(dona)
+            if n:
+                avisos.append(f"{n} registros antigos marcados como empresa {dona.codigo}")
+        partes, erros = list(avisos), []
+        for emp in empresas:
+            with omie.com_empresa(emp):
+                try:
+                    msg = omie.sincronizar(de, ate, fluxo=so != "vendas", vendas=so != "fluxo", saida=self.stdout.write, registro=reg)
+                except Exception as e:
+                    erros.append(f"[{emp.codigo}] {e}")
+                    continue
+                if so != "vendas":
+                    for nome, func in (("Saldos das contas", omie.atualizar_saldos), ("Pedidos de venda", omie.sincronizar_pedidos),
+                                       ("Estoque", omie.sincronizar_estoque)):
+                        try:  # complementos: não derrubam a sincronização
+                            func(saida=self.stdout.write)
+                        except Exception as e:
+                            self.stderr.write(f"[{emp.codigo}] {nome}: {e}")
+                partes.append(f"[{emp.codigo}] {msg}")
+        if erros and len(erros) == len(empresas):
+            raise CommandError(" · ".join(partes + erros))
+        return " · ".join(partes + erros)

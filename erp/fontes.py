@@ -33,23 +33,23 @@ def _escondivel(tipo, r):
     return not (tipo == "vendas" and "recibo" in (getattr(r, "tipo_documento", None) or "").lower())
 
 
-def registrar_cobertura(tipo, de, ate):
+def registrar_cobertura(tipo, de, ate, empresa_id=None):
     """Depois de uma sincronização bem-sucedida: guarda o período e esconde a planilha nesses dias."""
     modelo, campo = FONTES[tipo]
-    CoberturaOmie.objects.create(tipo=tipo, de=de, ate=ate)
+    CoberturaOmie.objects.create(tipo=tipo, de=de, ate=ate, empresa_id=empresa_id)
     qs = modelo.todos.filter(origem="planilha", sobreposto=False, **{f"{campo}__range": (de, ate)})
     if tipo == "vendas":
         qs = qs.exclude(tipo_documento__icontains="recibo")
     return qs.update(sobreposto=True)
 
 
-def substituir_omie(tipo, de, ate, rows):
-    """Troca só os registros vindos do Omie no período. Devolve quantos foram apagados."""
+def substituir_omie(tipo, de, ate, rows, empresa_id=None):
+    """Troca só os registros vindos do Omie no período (da empresa). Devolve quantos foram apagados."""
     modelo, campo = FONTES[tipo]
     with transaction.atomic():
-        apagados, _ = modelo.todos.filter(origem="omie", **{f"{campo}__range": (de, ate)}).delete()
-        modelo.todos.bulk_create([modelo(**r, origem="omie", sobreposto=False) for r in rows], batch_size=500)
-        registrar_cobertura(tipo, de, ate)
+        apagados, _ = modelo.todos.filter(origem="omie", empresa_id=empresa_id, **{f"{campo}__range": (de, ate)}).delete()
+        modelo.todos.bulk_create([modelo(**r, origem="omie", sobreposto=False, empresa_id=empresa_id) for r in rows], batch_size=500)
+        registrar_cobertura(tipo, de, ate, empresa_id)
     return apagados
 
 

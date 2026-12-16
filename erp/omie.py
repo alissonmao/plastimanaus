@@ -5,7 +5,9 @@ Traz para o ERP:
 - Faturamento     ← produtos/nfconsultar ListarNF (itens das NF-e de saída)
 
 A sincronização substitui os registros do período, igual à importação por planilha.
-Credenciais: OMIE_APP_KEY e OMIE_APP_SECRET no .env.
+Duas empresas (inscrições estaduais 201 e 301, mesmo CNPJ): cada uma tem as suas chaves no Omie.
+Sincroniza uma de cada vez (`com_empresa`) e marca cada registro com a empresa. As chaves de
+Sistema → Integrações valem para a empresa cuja inscrição estadual elas abrem (descoberta sozinha).
 """
 from __future__ import annotations
 
@@ -33,10 +35,93 @@ class OmieErro(Exception):
     pass
 
 
-def chaves() -> tuple[str, str]:
+_EMP = None  # empresa sendo sincronizada agora (EmpresaOmie) ou None
+
+
+def chaves_gerais() -> tuple[str, str]:
     """Chaves cadastradas em Sistema → Integrações (chaves); se não houver, as do .env do servidor."""
     from secretaria import config
     return config.obter("OMIE_APP_KEY"), config.obter("OMIE_APP_SECRET")
+
+
+def chaves() -> tuple[str, str]:
+    """Chaves da empresa em sincronização (as próprias dela ou, sem elas, as de Integrações)."""
+    if _EMP is not None and _EMP.chaves_proprias:
+        return _EMP.app_key, _EMP.app_secret
+    return chaves_gerais()
+
+
+class com_empresa:
+    """Faz as chamadas ao Omie com as chaves da empresa (e sem misturar o cache de cadastros entre empresas)."""
+    def __init__(self, emp):
+        self.emp = emp
+
+    def __enter__(self):
+        global _EMP
+        self.antes, _EMP = _EMP, self.emp
+        limpar_cache()
+        return self.emp
+
+    def __exit__(self, *a):
+        global _EMP
+        _EMP = self.antes
+        limpar_cache()
+
+
+def _digitos(s):
+    return "".join(c for c in str(s or "") if c.isdigit())
+
+
+def empresa_das_chaves(key, secret):
+    """Pergunta ao Omie qual empresa essas chaves abrem: dict com razao_social, cnpj, inscricao_estadual."""
+    global _EMP
+    antes = _EMP
+    try:
+        from types import SimpleNamespace
+        _EMP = SimpleNamespace(chaves_proprias=True, app_key=key, app_secret=secret)
+        r = chamar("geral/empresas/", "ListarEmpresas", {"pagina": 1, "registros_por_pagina": 5}, tentativas=2)
+    finally:
+        _EMP = antes
+    return (r.get("empresas_cadastro") or [{}])[0]
+
+
+def empresas_para_sincronizar(saida=print):
+    """[(empresa, aviso)] das empresas ativas com chaves. As chaves de Integrações vão para a empresa da inscrição que abrem."""
+    from .models import EmpresaOmie
+    todas = list(EmpresaOmie.objects.filter(ativa=True))
+    lista = [e for e in todas if e.chaves_proprias]
+    key, secret = chaves_gerais()
+    dona = None
+    if key and secret:
+        info = empresa_das_chaves(key, secret)
+        ie = _digitos(info.get("inscricao_estadual"))
+        dona = next((e for e in EmpresaOmie.objects.all() if ie and e.ie_digitos == ie), None)
+        if dona is None:  # inscrição não reconhecida: fica com a primeira empresa sem chaves próprias
+            dona = next((e for e in todas if not e.chaves_proprias), None)
+            if dona:
+                saida(f"Aviso: as chaves de Integrações abrem a inscrição {info.get('inscricao_estadual') or '?'}, que não bate com "
+                      f"nenhuma empresa; os dados foram marcados como {dona.codigo}.")
+        if dona is not None and not dona.chaves_proprias and dona.ativa:
+            lista.append(dona)
+            if dona.razao_social != (info.get("razao_social") or dona.razao_social) or not dona.cnpj:
+                EmpresaOmie.objects.filter(pk=dona.pk).update(razao_social=(info.get("razao_social") or "")[:200],
+                                                              cnpj=(info.get("cnpj") or "")[:20])
+    lista.sort(key=lambda e: (e.ordem, e.id))
+    return lista, dona
+
+
+MODELOS_EMPRESA = ("FluxoCaixa", "Venda", "SaldoContaOmie", "PedidoOmie", "ProdutoOmie", "EstoqueOmie", "MovEstoqueOmie",
+                   "AuditoriaOmie", "CoberturaOmie")
+
+
+def adotar_sem_empresa(emp) -> int:
+    """Dados de antes das duas empresas (e planilhas importadas) ficam com a empresa das chaves de Integrações."""
+    from django.apps import apps
+    n = 0
+    for nome in MODELOS_EMPRESA:
+        m = apps.get_model("erp", nome)
+        n += getattr(m, "todos", m._base_manager).filter(empresa=None).update(empresa=emp)
+    return n
 
 
 def marcar_interrompidas(minutos=45):
@@ -55,7 +140,8 @@ def em_andamento() -> bool:
 
 
 def configurado() -> bool:
-    return all(chaves())
+    from .models import EmpresaOmie
+    return all(chaves_gerais()) or any(e.chaves_proprias for e in EmpresaOmie.objects.filter(ativa=True))
 
 
 def chamar(endpoint: str, call: str, param: dict, tentativas: int = 4) -> dict:
@@ -123,7 +209,7 @@ _CACHE: dict = {}
 
 
 def em_cache(func):
-    """Guarda o resultado durante o processo (o Omie recusa a mesma consulta repetida em < 60 s)."""
+    """Guarda o resultado durante o processo (o Omie recusa a mesma consulta repetida em < 60 s). Limpo ao trocar de empresa."""
     def wrap():
         if func.__name__ not in _CACHE:
             _CACHE[func.__name__] = func()
@@ -299,20 +385,25 @@ def substituir(modelo, campo_data, de, ate, rows, manter=None):
     return apagados
 
 
-def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, registro=None) -> str:
+def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, registro=None, empresa=None) -> str:
+    """Sincroniza o período de uma empresa (a de `com_empresa`, se não vier `empresa`)."""
     if not configurado():
         raise OmieErro("Cadastre as chaves do Omie em Sistema → Integrações (chaves)")
+    emp = empresa or _EMP
+    eid = emp.pk if emp is not None else None
     limpar_cache()
     partes = []
     if fluxo:
         from . import auditoria
         rows = buscar_fluxo(de, ate)
-        antes = auditoria.foto(de, ate)
+        antes = auditoria.foto(de, ate, eid)
         if not rows and len(antes) > 20:  # proteção: resposta vazia do Omie não apaga o ERP nem gera "exclusões" falsas
             raise OmieErro(f"O Omie não devolveu lançamentos para {br(de)} a {br(ate)}, mas o ERP tem {len(antes)}. Nada foi alterado.")
         mudancas = auditoria.comparar(antes, rows, registro)
+        for m in mudancas:
+            m.empresa_id = eid
         from . import fontes
-        ap = fontes.substituir_omie("fluxo", de, ate, rows)  # troca só o que veio do Omie; a planilha fica escondida nesses dias
+        ap = fontes.substituir_omie("fluxo", de, ate, rows, eid)  # troca só o que veio do Omie; a planilha fica escondida nesses dias
         n = auditoria.gravar(mudancas) if antes else 0  # primeira leitura do período: só guarda a "foto"
         partes.append(f"Fluxo de caixa: {len(rows)} lançamentos ({ap} substituídos); auditoria: {n} mudança{'s' if n != 1 else ''}")
         saida(partes[-1])
@@ -320,7 +411,7 @@ def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, regis
         from . import fontes
         rows = buscar_vendas(de, ate)
         # Troca só o que veio do Omie; a planilha fica escondida nesses dias (recibos da planilha continuam valendo)
-        ap = fontes.substituir_omie("vendas", de, ate, rows)
+        ap = fontes.substituir_omie("vendas", de, ate, rows, eid)
         partes.append(f"Faturamento: {len(rows)} itens de NF ({ap} substituídos)")
         saida(partes[-1])
     return "; ".join(partes)
@@ -337,7 +428,7 @@ def atualizar_saldos(saida=print) -> int:
                                                           "dPeriodoFinal": br(hoje)})
         if "nSaldoAtual" not in r:
             continue
-        SaldoContaOmie.objects.update_or_create(codigo=c["nCodCC"], defaults=dict(
+        SaldoContaOmie._base_manager.update_or_create(empresa=_EMP, codigo=c["nCodCC"], defaults=dict(
             descricao=(r.get("cDescricao") or c.get("descricao") or "").strip(), saldo=dec(r["nSaldoAtual"]),
             fluxo_caixa=r.get("cFluxoCaixa", "S") == "S"))
         n += 1
@@ -387,11 +478,12 @@ def sincronizar_pedidos(saida=print) -> int:
     lidos = [_pedido(p, clientes, vendedores) for p in paginar("produtos/pedido/", "ListarPedidos", "pedido_venda_produto",
                                                                {"apenas_importado_api": "N"}, por_pagina=50)]
     lidos = [x for x in lidos if x[0]["codigo"]]
-    if not lidos and PedidoOmie.objects.count() > 20:
+    meus = PedidoOmie._base_manager.filter(empresa=_EMP)
+    if not lidos and meus.count() > 20:
         raise OmieErro("Omie não devolveu nenhum pedido; a cópia local foi mantida")
     with transaction.atomic():
-        PedidoOmie.objects.all().delete()
-        objs = PedidoOmie.objects.bulk_create([PedidoOmie(**cab) for cab, _ in lidos], batch_size=500)
+        meus.delete()
+        objs = PedidoOmie._base_manager.bulk_create([PedidoOmie(**cab, empresa=_EMP) for cab, _ in lidos], batch_size=500)
         PedidoItemOmie.objects.bulk_create([PedidoItemOmie(pedido=o, **it) for o, (_, itens) in zip(objs, lidos) for it in itens],
                                            batch_size=1000)
     saida(f"{len(lidos)} pedidos do Omie atualizados")
@@ -439,7 +531,7 @@ def sincronizar_estoque(saida=print, hoje=None, completo=None) -> str:
     from .models import EstoqueOmie, MovEstoqueOmie, ProdutoOmie
     hoje = hoje or date.today()
     if completo is None:
-        completo = datetime.now().hour == HORA_COMPLETA or not MovEstoqueOmie.objects.exists()
+        completo = datetime.now().hour == HORA_COMPLETA or not MovEstoqueOmie._base_manager.filter(empresa=_EMP).exists()
     inicio = MOV_INICIO if completo else max(MOV_INICIO, (hoje.replace(day=1) - timedelta(days=1)).replace(day=1))
     produtos = [_produto(p) for p in paginar("geral/produtos/", "ListarProdutos", "produto_servico_cadastro",
                                              {"apenas_importado_api": "N", "filtrar_apenas_omiepdv": "N"}, por_pagina=100)]
@@ -473,19 +565,21 @@ def sincronizar_estoque(saida=print, hoje=None, completo=None) -> str:
                                 origem_desc=(m.get("desOrigem") or "")[:120], documento=str(m.get("numDoc") or "")[:60],
                                 pedido=str(m.get("numPedido") or "")[:120], quantidade=dec(m.get("qtde")), saldo=dec(m.get("saldo")),
                                 custo_medio=dec(m.get("cmc")), cancelado=m.get("cancelamento") == "S", devolucao=m.get("devolucao") == "S")
-    if not produtos and ProdutoOmie.objects.count() > 20:
+    if not produtos and ProdutoOmie._base_manager.filter(empresa=_EMP).count() > 20:
         raise OmieErro("Omie não devolveu nenhum produto; a cópia local do estoque foi mantida")
     vistos = set()
     posicao = [p for p in posicao if p["codigo_produto"] and (p["local"], p["codigo_produto"]) not in vistos
                and not vistos.add((p["local"], p["codigo_produto"]))]
+    emp = _EMP
     with transaction.atomic():
-        ProdutoOmie.objects.all().delete()
-        ProdutoOmie.objects.bulk_create([ProdutoOmie(**p) for p in produtos], batch_size=500)
-        EstoqueOmie.objects.all().delete()
-        EstoqueOmie.objects.bulk_create([EstoqueOmie(**p) for p in posicao], batch_size=500)
-        MovEstoqueOmie.objects.filter(data__gte=inicio).delete()
-        MovEstoqueOmie.objects.filter(id_mov__in=list(movs)).delete()
-        MovEstoqueOmie.objects.bulk_create([MovEstoqueOmie(**m) for m in movs.values()], batch_size=1000)
+        ProdutoOmie._base_manager.filter(empresa=emp).delete()
+        ProdutoOmie._base_manager.bulk_create([ProdutoOmie(**p, empresa=emp) for p in produtos], batch_size=500)
+        EstoqueOmie._base_manager.filter(empresa=emp).delete()
+        EstoqueOmie._base_manager.bulk_create([EstoqueOmie(**p, empresa=emp) for p in posicao], batch_size=500)
+        mv = MovEstoqueOmie._base_manager.filter(empresa=emp)
+        mv.filter(data__gte=inicio).delete()
+        mv.filter(id_mov__in=list(movs)).delete()
+        MovEstoqueOmie._base_manager.bulk_create([MovEstoqueOmie(**m, empresa=emp) for m in movs.values()], batch_size=1000)
     msg = (f"Estoque: {len(produtos)} produtos, {len(posicao)} saldos em {len(nome_local)} locais, {len(movs)} movimentações "
            f"desde {inicio:%d/%m/%Y}" + (" (histórico completo)" if completo else ""))
     saida(msg)

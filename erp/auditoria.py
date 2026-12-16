@@ -39,9 +39,10 @@ def _norm(v):
     return v
 
 
-def foto(de, ate):
-    """Estado atual no ERP dos títulos do período (vindos do Omie)."""
-    return {str(f["omie_codigo"]): f for f in FluxoCaixa.objects.filter(data_emissao__range=(de, ate)).exclude(omie_codigo=None)
+def foto(de, ate, empresa_id=None):
+    """Estado atual no ERP dos títulos do período (vindos do Omie) da empresa."""
+    return {str(f["omie_codigo"]): f for f in FluxoCaixa.todos.filter(sobreposto=False, empresa_id=empresa_id, data_emissao__range=(de, ate))
+            .exclude(omie_codigo=None)
             .values("omie_codigo", "tipo", *CAMPOS.keys())}
 
 

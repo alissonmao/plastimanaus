@@ -124,14 +124,22 @@ def media(cfg=None, hoje=None):
                 despesas_kg=(sum((x["despesas"] for x in meses), Z) / kg) if kg else None, margem=cfg.margem)
 
 
+def limpar_custo_kg():
+    """Apaga o custo por kg guardado (o geral e o de cada empresa)."""
+    from .empresas import lista
+    cache.delete_many(["custo-kg-em-uso"] + [f"custo-kg-em-uso-emp{i}" for i, _ in lista()])
+
+
 def custo_kg_em_uso():
     """{'op_kg', 'mp_kg', 'total_kg', 'margem'} para o orçamento e o painel (guardado por 10 minutos)."""
-    v = cache.get("custo-kg-em-uso")
+    from .empresas import sufixo
+    chave = f"custo-kg-em-uso{sufixo()}"
+    v = cache.get(chave)
     if v is None:
         md = media()
         total = (md["por_kg"] or Z) + (md["mp_kg"] or Z) if (md["por_kg"] or md["mp_kg"]) else None
         v = dict(op_kg=md["por_kg"], mp_kg=md["mp_kg"], total_kg=total, margem=md["margem"])
-        cache.set("custo-kg-em-uso", v, 600)
+        cache.set(chave, v, 600)
     return v
 
 
@@ -167,7 +175,7 @@ def operacional(request):
         cfg.meses_media = max(1, min(12, int(request.POST.get("meses_media") or 3)))
         cfg.base_kg = request.POST.get("base_kg") if request.POST.get("base_kg") in ("extrusao", "todos") else "extrusao"
         cfg.save()
-        cache.delete("custo-kg-em-uso")
+        limpar_custo_kg()
         messages.success(request, "Parâmetros salvos.")
         return redirect(request.get_full_path())
     c = calcular(m, cfg)
@@ -245,7 +253,7 @@ def classificacao(request):
                 pct = CEM
             CustoClasse.objects.update_or_create(categoria=cat, defaults=dict(classe=k, pct_fabrica=max(Z, min(CEM, pct)), por=request.user))
             n += 1
-        cache.delete("custo-kg-em-uso")
+        limpar_custo_kg()
         messages.success(request, f"{n} categorias salvas.")
         return redirect("custo_classificacao")
     linhas = [dict(categoria=cat, valor=v, n=n, classe=(classes[cat].classe if cat in classes else sugerir(cat)),

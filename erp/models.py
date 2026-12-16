@@ -10,16 +10,82 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 
+from .empresas import PorEmpresa, atual as empresa_atual
+
 PROCESSO_EXTRUSAO = "extrusao"
 PROCESSO_CORTE = "corte"
 PROCESSOS = [(PROCESSO_EXTRUSAO, "Extrusão"), (PROCESSO_CORTE, "Corte")]
 PRODUTO_BOBINA = "Bobina"
 
 
-class Visiveis(models.Manager):
-    """Esconde os registros de planilha substituídos pelo Omie (ver erp/fontes.py)."""
+class Visiveis(PorEmpresa):
+    """Esconde os registros de planilha substituídos pelo Omie (ver erp/fontes.py) e respeita o filtro de empresa."""
     def get_queryset(self):
         return super().get_queryset().filter(sobreposto=False)
+
+
+class EmpresaOmie(models.Model):
+    """Empresa no Omie (cada inscrição estadual tem a sua conta e as suas chaves da API).
+    Sem chaves próprias, usa as de Sistema → Integrações (caso da empresa que já existia)."""
+    codigo = models.CharField("código", max_length=10, unique=True, help_text="Aparece nas telas, ex.: 201")
+    nome = models.CharField("nome curto", max_length=60)
+    razao_social = models.CharField("razão social", max_length=200, blank=True)
+    cnpj = models.CharField("CNPJ", max_length=20, blank=True)
+    inscricao_estadual = models.CharField("inscrição estadual", max_length=30, blank=True)
+    app_key_cifrada = models.TextField(blank=True, editable=False)
+    app_secret_cifrada = models.TextField(blank=True, editable=False)
+    ativa = models.BooleanField("sincronizar", default=True)
+    ordem = models.PositiveSmallIntegerField(default=1)
+    testado_em = models.DateTimeField(null=True, blank=True)
+    ultimo_erro = models.TextField(blank=True)
+
+    class Meta:
+        db_table = "empresa_omie"
+        ordering = ["ordem", "id"]
+        verbose_name = "empresa (Omie)"
+        verbose_name_plural = "empresas (Omie)"
+
+    def __str__(self):
+        return self.codigo
+
+    @property
+    def ie_digitos(self):
+        return "".join(c for c in self.inscricao_estadual if c.isdigit())
+
+    @staticmethod
+    def _ler(v):
+        from secretaria import cripto
+        return cripto.decifrar(v) if v else ""
+
+    @staticmethod
+    def _gravar(v):
+        from secretaria import cripto
+        return cripto.cifrar(v.strip()) if v and v.strip() else ""
+
+    @property
+    def app_key(self):
+        return self._ler(self.app_key_cifrada)
+
+    @app_key.setter
+    def app_key(self, v):
+        self.app_key_cifrada = self._gravar(v)
+
+    @property
+    def app_secret(self):
+        return self._ler(self.app_secret_cifrada)
+
+    @app_secret.setter
+    def app_secret(self, v):
+        self.app_secret_cifrada = self._gravar(v)
+
+    @property
+    def chaves_proprias(self):
+        return bool(self.app_key_cifrada and self.app_secret_cifrada)
+
+
+def _empresa_fk():
+    return models.ForeignKey("EmpresaOmie", on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+                             verbose_name="empresa")
 
 
 ORIGENS = [("omie", "Omie"), ("planilha", "Planilha")]
@@ -219,6 +285,7 @@ class Venda(Base):
     vendedor = models.CharField(max_length=200, blank=True, null=True, db_index=True)
     cnpj_cpf = models.CharField(max_length=30, blank=True, null=True)
     unidade = models.CharField(max_length=20, blank=True, null=True)
+    empresa = _empresa_fk()
     origem = models.CharField(max_length=10, choices=ORIGENS, default="planilha", db_index=True)
     sobreposto = models.BooleanField("substituído pelo Omie", default=False, db_index=True)
 
@@ -287,6 +354,7 @@ class FluxoCaixa(Base):
     omie_codigo = models.BigIntegerField("código Omie", null=True, blank=True, db_index=True)
     observacao = models.TextField("observação", blank=True, null=True)
     vendedor = models.CharField(max_length=200, blank=True, null=True, db_index=True)
+    empresa = _empresa_fk()
     origem = models.CharField(max_length=10, choices=ORIGENS, default="planilha", db_index=True)
     sobreposto = models.BooleanField("substituído pelo Omie", default=False, db_index=True)
 
@@ -335,6 +403,7 @@ class SincronizacaoOmie(models.Model):
 class CoberturaOmie(models.Model):
     """Períodos que o Omie já sincronizou com sucesso, por tipo: nesses dias o Omie vale mais que a planilha."""
     tipo = models.CharField(max_length=10, choices=[("vendas", "Faturamento"), ("fluxo", "Entradas e saídas")], db_index=True)
+    empresa = _empresa_fk()
     de = models.DateField()
     ate = models.DateField()
     em = models.DateTimeField(auto_now_add=True)
@@ -363,6 +432,9 @@ class AuditoriaOmie(models.Model):
     motivo = models.CharField(max_length=200, blank=True)
     usuario_omie = models.CharField(max_length=40, blank=True, db_index=True)
     alterado_no_omie = models.CharField(max_length=30, blank=True)
+    empresa = _empresa_fk()
+
+    objects = PorEmpresa()
 
     class Meta:
         db_table = "auditoria_omie"
@@ -382,14 +454,18 @@ class UsuarioOmie(models.Model):
 
 class SaldoContaOmie(models.Model):
     """Saldo atual de cada conta corrente no Omie (lido junto com a sincronização de hora em hora)."""
-    codigo = models.BigIntegerField(unique=True)
+    empresa = _empresa_fk()
+    codigo = models.BigIntegerField()
     descricao = models.CharField(max_length=200)
     saldo = models.DecimalField(max_digits=16, decimal_places=2)
     fluxo_caixa = models.BooleanField("entra no fluxo de caixa", default=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
+    objects = PorEmpresa()
+
     class Meta:
         db_table = "saldo_conta_omie"
+        constraints = [models.UniqueConstraint(fields=["empresa", "codigo"], name="saldo_empresa_conta")]
         verbose_name = "saldo de conta (Omie)"
         verbose_name_plural = "saldos de contas (Omie)"
 
@@ -443,7 +519,8 @@ class PedidosAtuais(models.QuerySet):
 
 class PedidoOmie(models.Model):
     """Pedido de venda do Omie (só leitura; atualizado de hora em hora)."""
-    codigo = models.BigIntegerField("código Omie", unique=True)
+    empresa = _empresa_fk()
+    codigo = models.BigIntegerField("código Omie", db_index=True)
     numero = models.CharField("número", max_length=40, db_index=True)
     data_previsao = models.DateField("previsão", null=True, blank=True, db_index=True)
     data_inclusao = models.DateField("incluído em", null=True, blank=True, db_index=True)
@@ -466,9 +543,11 @@ class PedidoOmie(models.Model):
     sincronizado_em = models.DateTimeField(auto_now=True)
 
 
-    objects = PedidosAtuais.as_manager()
+    objects = PorEmpresa.from_queryset(PedidosAtuais)()
+
     class Meta:
         db_table = "pedido_omie"
+        constraints = [models.UniqueConstraint(fields=["empresa", "codigo"], name="pedido_empresa_codigo")]
         ordering = ["-data_previsao", "-numero"]
         verbose_name = "pedido (Omie)"
         verbose_name_plural = "pedidos (Omie)"
@@ -490,7 +569,8 @@ class PedidoItemOmie(models.Model):
 
 class ProdutoOmie(models.Model):
     """Cadastro de produtos do Omie (só leitura; atualizado de hora em hora)."""
-    codigo_produto = models.BigIntegerField("código Omie", unique=True)
+    empresa = _empresa_fk()
+    codigo_produto = models.BigIntegerField("código Omie", db_index=True)
     codigo = models.CharField("código", max_length=60, db_index=True)
     descricao = models.CharField("descrição", max_length=300)
     familia = models.CharField("família", max_length=120, blank=True, db_index=True)
@@ -506,13 +586,17 @@ class ProdutoOmie(models.Model):
     alterado_em = models.DateField(null=True, blank=True)
     sincronizado_em = models.DateTimeField(auto_now=True)
 
+    objects = PorEmpresa()
+
     class Meta:
         db_table = "produto_omie"
+        constraints = [models.UniqueConstraint(fields=["empresa", "codigo_produto"], name="produto_empresa_codigo")]
         ordering = ["descricao"]
 
 
 class EstoqueOmie(models.Model):
     """Posição de estoque por produto e local, como o Omie mostra hoje."""
+    empresa = _empresa_fk()
     local = models.CharField(max_length=80, db_index=True)
     local_codigo = models.CharField(max_length=10, blank=True)
     codigo_produto = models.BigIntegerField(db_index=True)
@@ -528,15 +612,18 @@ class EstoqueOmie(models.Model):
     valor = models.DecimalField("valor em estoque", max_digits=18, decimal_places=2, default=0)
     sincronizado_em = models.DateTimeField(auto_now=True)
 
+    objects = PorEmpresa()
+
     class Meta:
         db_table = "estoque_omie"
         ordering = ["local", "descricao"]
-        constraints = [models.UniqueConstraint(fields=["local", "codigo_produto"], name="estoque_local_produto")]
+        constraints = [models.UniqueConstraint(fields=["empresa", "local", "codigo_produto"], name="estoque_empresa_local_produto")]
 
 
 class MovEstoqueOmie(models.Model):
     """Movimentação de estoque do Omie (entradas e saídas)."""
-    id_mov = models.BigIntegerField(unique=True)
+    empresa = _empresa_fk()
+    id_mov = models.BigIntegerField(db_index=True)
     data = models.DateField(db_index=True)
     local = models.CharField(max_length=80, blank=True, db_index=True)
     codigo_produto = models.BigIntegerField(db_index=True)
@@ -552,9 +639,12 @@ class MovEstoqueOmie(models.Model):
     cancelado = models.BooleanField(default=False)
     devolucao = models.BooleanField(default=False)
 
+    objects = PorEmpresa()
+
     class Meta:
         db_table = "mov_estoque_omie"
         ordering = ["-data", "-id_mov"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "id_mov"], name="mov_empresa_id")]
 
 
 # ===================================================================== Conciliação bancária (OFX) e DDA
