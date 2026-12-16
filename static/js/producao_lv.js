@@ -183,12 +183,12 @@
     let n = 0; const id = () => `g${++n}`;
     const parSetor = (s, p, dim) => { const a = id(), b = id();
       return { html: `<div class="lv-g xl2">${cardDias(s, p, false, dim, "kg", a)}${cardDias(s, p, true, dim, "kg", b)}</div>`, draw: () => { grafDias(a, s, p, false, dim, "kg"); grafDias(b, s, p, true, dim, "kg"); } }; };
-    // Extrusão Plastar + Carnevalli somadas, cada máquina com a cor do seu gráfico de setor (vem logo abaixo da Carnevalli)
+    // Extrusão Plastar + Carnevalli somadas, cada máquina com a cor do seu gráfico de setor (vem logo acima da Plastar)
     const EXTRUSAO_JUNTAS = ["Extrusão Plastar", "Extrusão Carnevalli"];
     const pivExt = pivo(Kp.filter(t => EXTRUSAO_JUNTAS.includes(t.setor)), dias, "maquina", "kg", rot);
     pivExt.machines.sort((x, y) => EXTRUSAO_JUNTAS.indexOf(x.setor) - EXTRUSAO_JUNTAS.indexOf(y.setor) || x.name.localeCompare(y.name));
     const blocosSetor = (dim) => SETORES_FIXOS.flatMap(s => { const bl = [parSetor(s, (dim === "turno" ? pivT : pivM).get(s) ?? vazioP, dim)];
-      if (dim === "maquina" && s === "Extrusão Carnevalli") bl.push(parSetor("Extrusão Plastar + Carnevalli (acumulado)", pivExt, dim));
+      if (dim === "maquina" && s === EXTRUSAO_JUNTAS[0]) bl.unshift(parSetor("Extrusão Plastar + Carnevalli (acumulado)", pivExt, dim));
       return bl; });
     const bM = blocosSetor("maquina"), bT = blocosSetor("turno");
     const ids = { pm: id(), ls: id(), pt: id(), pf: id(), pc: id(), comp: id(), ut: id() };

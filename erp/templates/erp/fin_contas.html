@@ -4,7 +4,7 @@
 <div class="tabs">
 <a href="?situacao=aberto" class="{% if situacao == 'aberto' %}on{% endif %}">Em aberto</a>
 <a href="?situacao=atrasado" class="{% if situacao == 'atrasado' %}on{% endif %}">Atrasados</a>
-<a href="?situacao=hoje" class="{% if situacao == 'hoje' %}on{% endif %}">Vencem hoje</a>
+<a href="?situacao=hoje" class="{% if situacao == 'hoje' %}on{% endif %}">{% if receber %}Vencem hoje{% else %}Previstos para hoje{% endif %}</a>
 <a href="?situacao=avencer" class="{% if situacao == 'avencer' %}on{% endif %}">A vencer</a>
 <a href="?situacao=quitado" class="{% if situacao == 'quitado' %}on{% endif %}">{% if receber %}Recebidos{% else %}Pagos{% endif %}</a>
 <a href="?situacao=todos" class="{% if situacao == 'todos' %}on{% endif %}">Todos</a>
@@ -12,13 +12,13 @@
 <div class="kpis">
   <a class="kpi kpi-link{% if situacao == 'aberto' and janela == '' %} on{% endif %}" href="?situacao=aberto{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Total em aberto</small><b>{{ k.aberto|brl }}</b></a>
   <a class="kpi kpi-link{% if situacao == 'atrasado' and janela == '' %} on{% endif %}" href="?situacao=atrasado{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Atrasado</small><b class="neg">{{ k.atrasado|brl }}</b><small>{{ k.qtd_atrasado }} títulos</small></a>
-  <a class="kpi kpi-link{% if situacao == 'hoje' and janela == '' %} on{% endif %}" href="?situacao=hoje{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Vence hoje</small><b>{{ k.hoje|brl }}</b></a>
+  <a class="kpi kpi-link{% if situacao == 'hoje' and janela == '' %} on{% endif %}" href="?situacao=hoje{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>{% if receber %}Vence hoje{% else %}Previsto para hoje{% endif %}</small><b>{{ k.hoje|brl }}</b></a>
   <a class="kpi kpi-link{% if situacao == 'avencer' and janela == '7' %} on{% endif %}" href="?situacao=avencer&janela=7{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Próximos 7 dias</small><b>{{ k.prox7|brl }}</b></a>
   <a class="kpi kpi-link{% if situacao == 'avencer' and janela == '30' %} on{% endif %}" href="?situacao=avencer&janela=30{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>Próximos 30 dias</small><b>{{ k.prox30|brl }}</b></a>
   <a class="kpi kpi-link{% if situacao == 'todos' and janela == 'mes' %} on{% endif %}" href="?situacao=todos&janela=mes{% if filtros_qs %}&{{ filtros_qs }}{% endif %}#titulos" title="Ver os títulos"><small>{% if receber %}Recebido{% else %}Pago{% endif %} no mês</small><b class="ok">{{ k.quitado_mes|brl }}</b></a>
 </div>
 <form class="card filtros" method="get"><input type="hidden" name="situacao" value="{{ situacao }}">{% if janela %}<input type="hidden" name="janela" value="{{ janela }}">{% endif %}
-  <label>Vencimento de<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label>
+  <label>{% if receber %}Vencimento{% else %}Previsão de pagamento{% endif %} de<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label>
   <label>até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label>
   <label>{% if receber %}Cliente{% else %}Fornecedor{% endif %}, documento ou CNPJ<input name="q" value="{{ q }}"></label>
   <label>Categoria<select name="categoria" multiple>{% for c in op_categorias %}<option {% if c in cats %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
@@ -28,8 +28,8 @@
   <a class="btn sec" href="?{{ request.GET.urlencode }}&exportar=1">Exportar Excel</a>
 </form>
 <div class="grid g2">
-  <div class="card"><h2>Em aberto por faixa de vencimento</h2><div class="chart"><canvas id="gAging"></canvas></div></div>
-  <div class="card"><h2>Vencimentos das próximas semanas</h2><div class="chart"><canvas id="gSem"></canvas></div></div>
+  <div class="card"><h2>Em aberto por faixa de {% if receber %}vencimento{% else %}previsão de pagamento{% endif %}</h2><div class="chart"><canvas id="gAging"></canvas></div></div>
+  <div class="card"><h2>{% if receber %}Vencimentos{% else %}Pagamentos previstos{% endif %} das próximas semanas</h2><div class="chart"><canvas id="gSem"></canvas></div></div>
 </div>
 <div class="grid g2">
   <div class="card"><h2>Faixas</h2><table><tr><th>Faixa</th><th class="n">Títulos</th><th class="n">Em aberto</th></tr>
@@ -38,8 +38,8 @@
   {% for n, v in top %}<tr><td><a href="?situacao=aberto&q={{ n|urlencode }}">{{ n|truncatechars:40 }}</a></td><td class="n">{{ v.2 }}</td><td class="n">{{ v.0|brl }}</td><td class="n {% if v.1 %}neg{% endif %}">{{ v.1|brl }}</td></tr>{% endfor %}</table></div></div>
 </div>
 <div class="card" id="titulos"><h2>{% if janela == "7" %}A vencer nos próximos 7 dias · {% elif janela == "30" %}A vencer nos próximos 30 dias · {% elif janela == "mes" %}{% if receber %}Recebido{% else %}Pago{% endif %} no mês · {% endif %}Títulos ({{ k.qtd }}{% if truncado %}, mostrando 500{% endif %}) · {{ k.total_lista|brl }}</h2><div class="tabela"><table>
-<tr><th>Vencimento</th><th>{% if receber %}Cliente{% else %}Fornecedor{% endif %}</th><th>Documento</th><th>Parc.</th>{% if receber %}<th>Vendedor</th>{% endif %}<th>Categoria</th><th>Conta</th><th>Situação</th><th class="n">Valor</th><th class="n">{% if receber %}Recebido{% else %}Pago{% endif %}</th><th class="n">Em aberto</th></tr>
-{% for r in rows %}<tr><td>{{ r.vencimento|date:"d/m/Y" }}{% if r.st == 'atrasado' %} <span class="badge neg">{{ r.dias }}d</span>{% elif r.st == 'hoje' %} <span class="badge warn">hoje</span>{% endif %}</td>
+<tr><th>{% if receber %}Vencimento{% else %}Previsão{% endif %}</th><th>{% if receber %}Cliente{% else %}Fornecedor{% endif %}</th><th>Documento</th><th>Parc.</th>{% if receber %}<th>Vendedor</th>{% endif %}<th>Categoria</th><th>Conta</th><th>Situação</th><th class="n">Valor</th><th class="n">{% if receber %}Recebido{% else %}Pago{% endif %}</th><th class="n">Em aberto</th></tr>
+{% for r in rows %}<tr><td>{{ r.ref|date:"d/m/Y" }}{% if not receber and r.ref != r.vencimento %} <small class="muted" title="Vencimento">venc. {{ r.vencimento|date:"d/m" }}</small>{% endif %}{% if r.st == 'atrasado' %} <span class="badge neg">{{ r.dias }}d</span>{% elif r.st == 'hoje' %} <span class="badge warn">hoje</span>{% endif %}</td>
 <td><a href="{% url 'fin_titulo' r.pk %}">{{ r.fornecedor|truncatechars:38 }}</a>{% if not receber %}{% if r.boleto %} <span title="Tem código de barras">🧾</span>{% endif %}{% if r.comprovantes %} <span title="{{ r.comprovantes|length }} comprovante(s)">📎</span>{% endif %}{% endif %}</td><td>{{ r.numero_documento|default:"" }}</td><td>{{ r.parcela|default:"" }}</td>{% if receber %}<td>{% if r.vend_origem %}<span class="mut" title="Deduzido {{ r.vend_origem }}">{{ r.vend|truncatechars:24 }}*</span>{% else %}{{ r.vend|truncatechars:24 }}{% endif %}</td>{% endif %}<td>{{ r.categoria|truncatechars:28 }}</td><td>{{ r.conta_corrente|default:"" }}</td><td>{{ r.situacao }}</td>
 <td class="n">{{ r.valor_conta|brl|cut:"-" }}</td><td class="n">{{ r.valor_pago|brl|cut:"-" }}</td><td class="n">{% if r.saldo_aberto %}{{ r.saldo_aberto|brl }}{% endif %}</td></tr>
 {% empty %}<tr><td colspan="11">Nenhum título.</td></tr>{% endfor %}</table></div>{% if receber %}<p class="mut" style="font-size:12px;margin:6px 0 0">* Vendedor deduzido da nota fiscal ou da última venda para o cliente (o título no Omie não tem vendedor).</p>{% endif %}</div>

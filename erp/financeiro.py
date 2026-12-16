@@ -27,13 +27,21 @@ def _faixa(dias, faixas):
     return faixas[-1][2]
 
 
+def data_ref(r):
+    """Data que manda no título: no contas a pagar, a previsão de pagamento (se houver); no a receber, o vencimento."""
+    if r.valor_conta < 0 and r.data_previsao:
+        return r.data_previsao
+    return r.vencimento
+
+
 def _status(r, hoje):
     if r.quitado:
         return "quitado"
     if r.saldo_aberto <= 0:
         return "quitado"
-    v = r.vencimento
-    if v < hoje or (r.situacao or "").startswith("Atrasado"):
+    v = data_ref(r)
+    # "Atrasado" do Omie segue o vencimento; no a pagar com previsão, vale a previsão
+    if v < hoje or ((r.situacao or "").startswith("Atrasado") and not (r.valor_conta < 0 and r.data_previsao)):
         return "atrasado"
     if v == hoje:
         return "hoje"
@@ -92,13 +100,14 @@ def contas(request, natureza):
         qs = qs.filter(conta_corrente__in=contas_sel)
     todos = list(qs)
     for r in todos:
+        r.ref = data_ref(r)
         r.st = _status(r, hoje)
-        r.dias = (hoje - r.vencimento).days
+        r.dias = (hoje - r.ref).days
     if venc_de or venc_ate:
-        todos = [r for r in todos if (not venc_de or r.vencimento >= venc_de) and (not venc_ate or r.vencimento <= venc_ate)]
+        todos = [r for r in todos if (not venc_de or r.ref >= venc_de) and (not venc_ate or r.ref <= venc_ate)]
     filtro = {"aberto": lambda r: r.st != "quitado", "atrasado": lambda r: r.st == "atrasado", "hoje": lambda r: r.st == "hoje",
               "avencer": lambda r: r.st == "avencer", "quitado": lambda r: r.st == "quitado", "todos": lambda r: True}[situacao]
-    rows = sorted((r for r in todos if filtro(r)), key=lambda r: (r.vencimento, r.fornecedor))
+    rows = sorted((r for r in todos if filtro(r)), key=lambda r: (r.ref, r.fornecedor))
     if receber:
         preencher_vendedor(todos)
         vend_sel = lista_get(request, "vendedor")
@@ -118,7 +127,7 @@ def contas(request, natureza):
         rows = [r for r in rows if r.vend in vend_sel]
     if request.GET.get("exportar"):
         return P.xlsx_response([{
-            "Vencimento": r.vencimento, "Emissão": r.data_emissao, "Pagamento": r.data_pagamento,
+            **({} if receber else {"Previsão de pagamento": r.ref}), "Vencimento": r.vencimento, "Emissão": r.data_emissao, "Pagamento": r.data_pagamento,
             "Cliente/Fornecedor": r.fornecedor, "CNPJ/CPF": r.cnpj_cpf, "Documento": r.numero_documento, "Parcela": r.parcela,
             **({"Vendedor": r.vend} if receber else {}),
             "Categoria": r.categoria, "Grupo": r.grupo, "Conta": r.conta_corrente, "Situação": r.situacao,
@@ -159,8 +168,8 @@ def contas(request, natureza):
     # Vencimentos nos próximos 60 dias (por semana)
     sem = defaultdict(lambda: Z)
     for r in abertos:
-        if r.st != "atrasado" and r.vencimento <= hoje + timedelta(days=60):
-            sem[C.chave_periodo(r.vencimento, "semana")] += r.saldo_aberto
+        if r.st != "atrasado" and r.ref <= hoje + timedelta(days=60):
+            sem[C.chave_periodo(r.ref, "semana")] += r.saldo_aberto
     chaves = sorted(sem)
 
     filtros_qs = request.GET.copy()
