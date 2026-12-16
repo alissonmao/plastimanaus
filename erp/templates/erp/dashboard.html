@@ -5,4 +5,4 @@
   <h1>{{ titulo }}<form method="post" action="{% url 'favorito_alternar' %}" class="fav">{% csrf_token %}<input type="hidden" name="url" value="{{ request.path }}"><input type="hidden" name="titulo" value="{{ titulo }}"><button title="{% if favorito_atual %}Tirar da Rotina{% else %}Colocar na Rotina{% endif %}" class="{% if favorito_atual %}on{% endif %}">{% if favorito_atual %}★{% else %}☆{% endif %}</button></form></h1>
   <p id="subtitulo">{{ n_apont }} apontamento(s) no período</p></div></div>{% endblock %}
 {% block conteudo %}<div id="app" class="lv-stack"></div>{{ dados|json_script:"dados-producao" }}{% endblock %}
-{% block scripts %}<script src="{% static 'js/lv.js' %}"></script><script src="{% static 'js/producao_lv.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/lv.js' %}"></script><script src="{% static 'js/producao_lv.js' %}?v=20261216"></script>{% endblock %}

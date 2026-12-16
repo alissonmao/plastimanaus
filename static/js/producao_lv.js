@@ -77,7 +77,7 @@
     if (c === 0) return s; const l = i >= 0 ? Math.ceil(c / 2) : 1 + a % 1e4 / 1e3, u = 65 * l / (l + 4) / 100; return misturar(s, u, c % 2 ? 248 : 27); }
 
   // ---------- estado / filtros
-  const st = { proc: "__all", setor: "__all", turno: "__all", cli: "__all", g: "mes", selPizza: [], selHoras: null };
+  const st = { proc: "__all", setor: "__all", turno: "__all", cli: "__all", g: "dia", selPizza: [], selHoras: null };
   const app = document.getElementById("app");
   const campo = (rot, h) => `<div class="lv-campo"><span class="lbl">${rot}</span>${h}</div>`;
   const opt = (v, t, s) => `<option value="${esc(v)}" ${s ? "selected" : ""}>${esc(t)}</option>`;
@@ -86,7 +86,7 @@
     ${campo("Setor", `<select id="fSetor">${opt("__all", "Todos")}${L.setores.map(s => opt(s.nome, s.nome)).join("")}</select>`)}
     ${campo("Turno", `<select id="fTurno">${opt("__all", "Todos")}${L.turnos.map(t => opt(t.id, t.codigo)).join("")}</select>`)}
     ${campo("Cliente", `<select id="fCli">${opt("__all", "Todos")}${L.clientes.map(c => opt(c, c)).join("")}</select>`)}
-    ${campo("Agrupar por", `<select id="fG">${[["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["trimestre", "Trimestre"], ["ano", "Ano"]].map(([v, t]) => opt(v, t, v === "mes")).join("")}</select>`)}</div>
+    ${campo("Agrupar por", `<select id="fG">${[["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["trimestre", "Trimestre"], ["ano", "Ano"]].map(([v, t]) => opt(v, t, v === "dia")).join("")}</select>`)}</div>
     <div id="corpo" class="lv-stack"></div>`;
   const recarregar = () => { const p = new URLSearchParams(location.search); p.set("de", document.getElementById("fDe").value); p.set("ate", document.getElementById("fAte").value); location.search = p.toString(); };
   document.getElementById("fDe").addEventListener("change", recarregar); document.getElementById("fAte").addEventListener("change", recarregar);
