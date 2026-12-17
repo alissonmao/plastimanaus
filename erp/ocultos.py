@@ -5,7 +5,8 @@
 - 02: mostra só os clientes marcados.
 
 Como o filtro de empresa (erp/empresas.py), vale para a requisição inteira: o middleware põe o modo em `modo()` e os
-gerenciadores `objects` dos modelos com cliente filtram por ele. Um cliente é reconhecido pelo nome ou pelo CNPJ/CPF
+gerenciadores `objects` dos modelos com cliente filtram por ele.
+A produção (apontamentos, OPs e o cadastro de clientes da produção) não entra no filtro: mostra sempre tudo. Um cliente é reconhecido pelo nome ou pelo CNPJ/CPF
 (o cadastro guarda todas as grafias do nome e todos os documentos achados nos dados).
 Fora de uma requisição (sincronização com o Omie, rotinas agendadas) nada é filtrado. Gravações (POST) também não são
 filtradas, para que importações e sincronizações feitas pela tela enxerguem tudo; só as leituras do Claude e do Angel
@@ -103,19 +104,6 @@ def filtrar(qs, campo_nome, campo_doc=None):
     return qs.filter(q) if m == SO else qs.exclude(q)
 
 
-def filtrar_apontamentos(qs):
-    """Apontamento não tem cliente: vem pela OP (número) → cliente da OP."""
-    m = modo()
-    if m not in (SEM, SO):
-        return qs
-    from .models import OrdemProducao
-    nomes, _ = listas()
-    ops = list(OrdemProducao._base_manager.filter(cliente__nome__in=nomes).values_list("numero", flat=True)) if nomes else []
-    if not ops:
-        return qs.none() if m == SO else qs
-    return qs.filter(op__in=ops) if m == SO else qs.exclude(op__in=ops)
-
-
 class OcultaClientes(models.Manager):
     """Gerenciador que respeita o filtro de clientes ocultos. Uso: OcultaClientes("cliente", "cnpj_cpf")."""
 
@@ -130,11 +118,6 @@ class OcultaClientes(models.Manager):
 def com_filtro(base):
     """Junta o filtro de clientes a outro gerenciador (ex.: o de empresa). Uso: com_filtro(Visiveis)("cliente", "cnpj_cpf")."""
     return type(f"{base.__name__}OcultaClientes", (OcultaClientes, base), {})
-
-
-class ApontamentosVisiveis(models.Manager):
-    def get_queryset(self):
-        return filtrar_apontamentos(super().get_queryset())
 
 
 # ------------------------------------------------------------------ requisição

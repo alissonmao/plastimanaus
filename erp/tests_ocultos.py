@@ -112,9 +112,10 @@ class ClientesOcultosTest(TestCase):
         self._marcar()
         tok = O.definir(O.SEM)
         try:
-            self.assertEqual(list(Apontamento.objects.values_list("op", flat=True)), ["OP1"])
             self.assertFalse(Orcamento.objects.exists())
-            self.assertFalse(OrdemProducao.objects.exists())
-            self.assertFalse(Cliente.objects.exists())
+            # produção mostra tudo
+            self.assertEqual(sorted(Apontamento.objects.values_list("op", flat=True)), ["OP1", "OP9"])
+            self.assertTrue(OrdemProducao.objects.exists())
+            self.assertTrue(Cliente.objects.exists())
         finally:
             O.resetar(tok)

@@ -11,7 +11,7 @@ from django.conf import settings
 from django.db import models
 
 from .empresas import PorEmpresa, atual as empresa_atual
-from .ocultos import ApontamentosVisiveis, OcultaClientes, com_filtro
+from .ocultos import OcultaClientes, com_filtro
 
 PROCESSO_EXTRUSAO = "extrusao"
 PROCESSO_CORTE = "corte"
@@ -213,8 +213,6 @@ class Medida(Base):
 
 
 class Cliente(Cadastro):
-    objects = OcultaClientes("nome")
-
     class Meta(Cadastro.Meta):
         db_table = "clientes"
 
@@ -223,8 +221,6 @@ class OrdemProducao(Base):
     numero = models.CharField("número", max_length=50, unique=True)
     cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name="ordens")
     ativo = models.BooleanField(default=True)
-
-    objects = OcultaClientes("cliente__nome")
 
     class Meta:
         db_table = "ordens_producao"
@@ -256,8 +252,6 @@ class Apontamento(Base):
     observacao = models.TextField("observação", blank=True, null=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
-
-    objects = ApontamentosVisiveis()
 
     class Meta:
         db_table = "apontamentos"
