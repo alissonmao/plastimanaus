@@ -29,8 +29,9 @@ def resetar(token):
 
 def sufixo():
     """Para chaves de cache de telas que dependem do filtro."""
+    from . import ocultos
     e = atual()
-    return f"-emp{e}" if e else ""
+    return (f"-emp{e}" if e else "") + ocultos.sufixo()
 
 
 class PorEmpresa(models.Manager):

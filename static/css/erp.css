@@ -274,4 +274,9 @@ main{position:relative}
 main h1{padding-right:230px}
 .emp{display:inline-block;min-width:30px;padding:0 5px;border-radius:5px;font:600 11px/17px var(--mono,ui-monospace,monospace);text-align:center;vertical-align:1px;color:#fff;background:#71717a}
 .emp-201{background:#2563eb}.emp-301{background:#d97706}
-@media (max-width:800px){.emp-sel{position:static;margin:0 0 10px}main h1{padding-right:0}}
+/* Seletores no topo: empresas e, abaixo, clientes ocultos (Todas · 01 · 02, só administrador) */
+.seletores{position:absolute;top:14px;right:24px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.seletores .emp-sel{position:static}
+main:has(.cli-sel)>h1{margin-bottom:56px}   /* com os dois seletores, o conteúdo começa abaixo deles */
+.cli-sel .rot{align-self:center;padding:0 6px 0 10px;font-size:12px;font-weight:600;color:#a1a1aa;text-transform:uppercase;letter-spacing:.04em}
+@media (max-width:800px){.emp-sel,.seletores{position:static;margin:0 0 10px}.seletores{align-items:flex-start}main h1{padding-right:0}main:has(.cli-sel)>h1{margin-bottom:revert}}

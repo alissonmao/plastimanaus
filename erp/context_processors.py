@@ -56,6 +56,7 @@ MENU = [
     ("Sistema", "⚙️", [
         ("omie", "Integração Omie", None),
         ("empresas_omie", "Empresas do Omie", None),
+        ("clientes_ocultos", "Clientes ocultos", None),
         ("conector_claude", "Conector do Claude", None),
     ]),
 ]
