@@ -4,6 +4,7 @@ from django.urls import path
 
 from . import faturamento as fat
 from . import financeiro as fin
+from . import notas_fiscais
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
 from . import almoxarifado as alm
@@ -58,6 +59,9 @@ urlpatterns = [
     path("financeiro/dda/importar/", dda.importar_view, name="fin_dda_importar"),
     path("financeiro/dda/<int:pk>/acao/", dda.acao, name="fin_dda_acao"),
     path("faturamento/notas/", fat.notas, name="fat_notas"),
+    path("faturamento/notas-emitidas/", notas_fiscais.emitidas, name="fat_emitidas"),
+    path("faturamento/notas-canceladas/", notas_fiscais.canceladas, name="fat_canceladas"),
+    path("faturamento/nota/<int:pk>/danfe/", notas_fiscais.danfe, name="fat_danfe"),
     path("faturamento/pedidos/", pedidos.lista, name="fat_pedidos"),
     path("vendas/orcamentos/", orcamentos.lista, name="orc_lista"),
     path("vendas/orcamentos/novo/", orcamentos.form, name="orc_novo"),

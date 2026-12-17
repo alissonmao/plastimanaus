@@ -368,7 +368,97 @@ def linha_padrao(nome, conhecidas=None) -> str | None:
     return {_chave_linha(l): l for l in (conhecidas or LINHAS_PADRAO)}.get(_chave_linha(nome), nome)
 
 
-def buscar_vendas(de: date, ate: date) -> list[dict]:
+def cabecalho_nf(nf, clis, vends) -> dict | None:
+    """Cabeçalho da NF-e (todas as situações) para Faturamento → Todas as notas / Notas canceladas."""
+    ide = nf.get("ide", {}) or {}
+    compl = nf.get("compl", {}) or {}
+    numero = str(ide.get("nNF") or "").strip()
+    emissao = data_omie(ide.get("dEmi"))
+    if not numero or not emissao:
+        return None
+    from .models import NotaFiscalOmie as N
+    if ide.get("dCan"):
+        sit = N.CANCELADA
+    elif ide.get("cDeneg") == "S":
+        sit = N.DENEGADA
+    elif ide.get("finNFe") in ("4",):
+        sit = N.DEVOLUCAO
+    else:
+        sit = N.AUTORIZADA
+    dest = nf.get("nfDestInt", {}) or {}
+    cli = clis.get(dest.get("nCodCli")) or {}
+    ped = nf.get("pedido") or {}
+    tit = (nf.get("titulos") or [{}])[0] or {}
+    tot = (nf.get("total") or {}).get("ICMSTot") or {}
+    det = nf.get("det") or []
+    valor = dec(tot.get("vNF")) or sum((dec((i.get("prod") or {}).get("vTotItem") or (i.get("prod") or {}).get("vProd")) for i in det), Decimal(0))
+    id_omie = compl.get("nIdNF") or nf.get("nIdNF") or nf.get("nCodNF")
+    try:
+        id_omie = int(id_omie) if id_omie else None
+    except (TypeError, ValueError):
+        id_omie = None
+    return dict(id_omie=id_omie, numero=numero, serie=str(ide.get("serie") or "").strip()[:5],
+                chave=str(compl.get("cChaveNFe") or nf.get("cChaveNFe") or "").strip()[:60], emissao=emissao,
+                cancelada_em=data_omie(ide.get("dCan")) if ide.get("dCan") else None, situacao=sit,
+                cliente=(cli.get("razao_social") or dest.get("cRazao") or "—")[:300],
+                cnpj_cpf=(dest.get("cnpj_cpf") or cli.get("cnpj_cpf") or "")[:30],
+                cidade=(cli.get("cidade") or "").split(" (")[0].title()[:120], estado=(cli.get("estado") or "")[:2],
+                vendedor=(vends.get(ped.get("nIdVendedor") or tit.get("nCodVendedor")) or "")[:200],
+                pedido=str(ped.get("cNumPedido") or "")[:60], valor=valor, itens=len(det))
+
+
+def gravar_notas(cabecalhos, empresa_id, hoje=None) -> tuple[int, list]:
+    """Grava os cabeçalhos das NF-e. Devolve (gravadas, canceladas agora).
+    "Cancelada agora" = o ERP já conhecia a nota como válida e ela virou cancelada, ou chegou cancelada há até 3 dias
+    (na primeira leitura, o histórico de canceladas entra sem gerar alerta)."""
+    from django.utils import timezone
+    from .models import NotaFiscalOmie as N
+    hoje = hoje or date.today()
+    agora = timezone.now()
+    novas_canceladas = []
+    with transaction.atomic():
+        existentes = {(n.serie, n.numero): n for n in N.todos.filter(empresa_id=empresa_id,
+                                                                     numero__in=[c["numero"] for c in cabecalhos])}
+        for c in cabecalhos:
+            n = existentes.get((c["serie"], c["numero"]))
+            era = n.situacao if n else None
+            if n is None:
+                n = N(empresa_id=empresa_id, **c)
+            else:
+                for k, v in c.items():
+                    setattr(n, k, v)
+            if c["situacao"] == N.CANCELADA and not n.cancelamento_visto_em:
+                if (era and era != N.CANCELADA) or (era is None and (c["cancelada_em"] or hoje) >= hoje - timedelta(days=3)):
+                    n.cancelamento_visto_em = agora
+                    novas_canceladas.append(n)
+            elif c["situacao"] != N.CANCELADA:
+                n.cancelamento_visto_em = None
+            n.save()
+    return len(cabecalhos), novas_canceladas
+
+
+def url_danfe(nota) -> str:
+    """Endereço do PDF da DANFE no Omie (Utilitários de NF-e). Usa as chaves da empresa da nota."""
+    if not nota.id_omie:
+        raise OmieErro("Esta nota ainda não tem o código do Omie; ela é preenchida na próxima sincronização.")
+    with com_empresa(nota.empresa) if nota.empresa_id else _nada():
+        d = chamar("produtos/notafiscalutil/", "GetUrlDanfe", {"nCodNF": nota.id_omie})
+    url = d.get("cUrlDanfe") or next((v for k, v in d.items() if "url" in k.lower() and isinstance(v, str) and v.startswith("http")), "")
+    if not url:
+        raise OmieErro("O Omie não devolveu o endereço da DANFE desta nota.")
+    return url
+
+
+class _nada:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def buscar_vendas(de: date, ate: date, notas: list | None = None) -> list[dict]:
+    """Itens das NF-e válidas (faturamento). Se vier a lista `notas`, junta nela o cabeçalho de todas as NF-e, até as canceladas."""
     clis, prods, vends = mapa_clientes(), mapa_produtos(), mapa_vendedores()
     hist, kg_un = _historico_produtos()
     rows = []
@@ -376,6 +466,10 @@ def buscar_vendas(de: date, ate: date) -> list[dict]:
                       {"dEmiInicial": br(de), "dEmiFinal": br(ate), "tpNF": "1", "filtrar_por_status": "N",
                        "apenas_importado_api": "N", "cDetalhesPedido": "S"}, por_pagina=50):
         ide = nf.get("ide", {})
+        if notas is not None:
+            cab = cabecalho_nf(nf, clis, vends)
+            if cab:
+                notas.append(cab)
         if ide.get("dCan") or ide.get("cDeneg") == "S" or ide.get("finNFe") in ("4",):  # cancelada/denegada/devolução
             continue
         dest = nf.get("nfDestInt", {})
@@ -441,10 +535,13 @@ def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, regis
         saida(partes[-1])
     if vendas:
         from . import fontes
-        rows = buscar_vendas(de, ate)
+        notas = []
+        rows = buscar_vendas(de, ate, notas)
         # Troca só o que veio do Omie; a planilha fica escondida nesses dias (recibos da planilha continuam valendo)
         ap = fontes.substituir_omie("vendas", de, ate, rows, eid)
-        partes.append(f"Faturamento: {len(rows)} itens de NF ({ap} substituídos)")
+        n_nf, canceladas = gravar_notas(notas, eid)
+        partes.append(f"Faturamento: {len(rows)} itens de NF ({ap} substituídos); {n_nf} notas"
+                      + (f", {len(canceladas)} cancelada{'s' if len(canceladas) != 1 else ''} agora" if canceladas else ""))
         saida(partes[-1])
     return "; ".join(partes)
 
