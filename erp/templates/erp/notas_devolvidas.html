@@ -1,0 +1,27 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get">
+  <label>Emissão de<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label>
+  <label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label>
+  <label>Busca<input name="q" value="{{ q }}" placeholder="NF, cliente, CNPJ, chave"></label>
+  <button class="btn">Filtrar</button><a class="btn sec" href="?">Limpar</a>
+  <a class="btn sec" href="?{{ request.GET.urlencode }}&exportar=1">Exportar Excel</a>
+</form>
+<div class="kpis">
+  <div class="kpi"><small>Notas de devolução</small><b>{{ total }}</b>{% if novas %}<small class="neg">{{ novas }} nova{{ novas|pluralize }} nos últimos 7 dias</small>{% endif %}</div>
+  <div class="kpi"><small>Valor devolvido</small><b>{{ valor|brl }}</b></div>
+</div>
+<div class="card"><h2>Devoluções de clientes{% if truncado %} (mostrando 1.000){% endif %}</h2>
+<p class="helptext">Notas de entrada de devolução emitidas no Omie. Clique no número para ver a DANFE; a "NF de venda" é a nota que o cliente devolveu.</p>
+<div class="tabela"><table>
+<tr><th>Emissão</th><th>NF devolução</th><th>Cliente</th><th>CNPJ/CPF</th><th>NF de venda devolvida</th><th class="n">Itens</th><th class="n">Valor</th><th></th></tr>
+{% for n in rows %}<tr{% if n.nova %} style="background:#fef2f2"{% endif %}>
+<td>{{ n.emissao|date:"d/m/Y" }}{% if n.nova %} <b class="neg">novo</b>{% endif %}</td>
+<td><a href="{% url 'fat_danfe' n.pk %}" target="_blank" rel="noopener" title="Ver a DANFE desta nota">{{ n.numero }}{% if n.serie %}<small class="muted">/{{ n.serie }}</small>{% endif %}</a></td>
+<td>{{ n.cliente|truncatechars:45 }}</td><td><small>{{ n.cnpj_cpf }}</small></td>
+<td>{% if n.original %}<a href="{% url 'fat_danfe' n.original.pk %}" target="_blank" rel="noopener">NF {{ n.original.numero }}</a> <small class="muted">{{ n.original.emissao|date:"d/m/Y" }} · {{ n.original.valor|brl }}</small>{% elif n.nf_referenciada %}<small class="muted" title="{{ n.nf_referenciada }}">chave …{{ n.nf_referenciada|slice:"-12:" }}</small>{% else %}—{% endif %}</td>
+<td class="n">{{ n.itens }}</td><td class="n">{{ n.valor|brl }}</td>
+<td><a class="btn sec" style="padding:2px 8px" href="{% url 'fat_danfe' n.pk %}" target="_blank" rel="noopener">Ver nota</a></td></tr>
+{% empty %}<tr><td colspan="8">Nenhuma nota de devolução no período. Elas chegam na atualização com o Omie (botão Atualizar agora na tela Hoje).</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

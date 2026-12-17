@@ -368,8 +368,23 @@ def linha_padrao(nome, conhecidas=None) -> str | None:
     return {_chave_linha(l): l for l in (conhecidas or LINHAS_PADRAO)}.get(_chave_linha(nome), nome)
 
 
-def cabecalho_nf(nf, clis, vends) -> dict | None:
-    """Cabeçalho da NF-e (todas as situações) para Faturamento → Todas as notas / Notas canceladas."""
+def _refs_nfe(o):
+    """Chaves (44 dígitos) das NF-e referenciadas (refNFe), procuradas em qualquer lugar da nota."""
+    achadas = []
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k.lower() in ("refnfe", "crefnfe", "chave_nfe_referenciada") and isinstance(v, str) and len(_digitos(v)) == 44:
+                achadas.append(_digitos(v))
+            else:
+                achadas += _refs_nfe(v)
+    elif isinstance(o, list):
+        for v in o:
+            achadas += _refs_nfe(v)
+    return achadas
+
+
+def cabecalho_nf(nf, clis, vends, tipo="saida") -> dict | None:
+    """Cabeçalho da NF-e (todas as situações) para Faturamento → Todas as notas / Notas canceladas / Notas devolvidas."""
     ide = nf.get("ide", {}) or {}
     compl = nf.get("compl", {}) or {}
     numero = str(ide.get("nNF") or "").strip()
@@ -377,7 +392,7 @@ def cabecalho_nf(nf, clis, vends) -> dict | None:
     if not numero or not emissao:
         return None
     from .models import NotaFiscalOmie as N
-    if ide.get("dCan"):
+    if ide.get("dCan") or str((nf.get("info") or {}).get("cCancelada") or "").upper() == "S":
         sit = N.CANCELADA
     elif ide.get("cDeneg") == "S":
         sit = N.DENEGADA
@@ -404,24 +419,29 @@ def cabecalho_nf(nf, clis, vends) -> dict | None:
                 cnpj_cpf=(dest.get("cnpj_cpf") or cli.get("cnpj_cpf") or "")[:30],
                 cidade=(cli.get("cidade") or "").split(" (")[0].title()[:120], estado=(cli.get("estado") or "")[:2],
                 vendedor=(vends.get(ped.get("nIdVendedor") or tit.get("nCodVendedor")) or "")[:200],
-                pedido=str(ped.get("cNumPedido") or "")[:60], valor=valor, itens=len(det))
+                pedido=str(ped.get("cNumPedido") or "")[:60], valor=valor, itens=len(det), tipo=tipo,
+                nf_referenciada=(_refs_nfe(nf) or [""])[0][:60])
 
 
-def gravar_notas(cabecalhos, empresa_id, hoje=None) -> tuple[int, list]:
-    """Grava os cabeçalhos das NF-e. Devolve (gravadas, canceladas agora).
+def gravar_notas(cabecalhos, empresa_id, hoje=None) -> tuple[int, list, list]:
+    """Grava os cabeçalhos das NF-e. Devolve (gravadas, canceladas agora, devoluções novas).
     "Cancelada agora" = o ERP já conhecia a nota como válida e ela virou cancelada, ou chegou cancelada há até 3 dias
-    (na primeira leitura, o histórico de canceladas entra sem gerar alerta)."""
+    (na primeira leitura, o histórico de canceladas entra sem gerar alerta). "Devolução nova" = nota de devolução de
+    cliente que o ERP ainda não conhecia, emitida há até 3 dias."""
     from django.utils import timezone
     from .models import NotaFiscalOmie as N
     hoje = hoje or date.today()
     agora = timezone.now()
-    novas_canceladas = []
+    novas_canceladas, novas_devolucoes = [], []
     with transaction.atomic():
-        existentes = {(n.serie, n.numero): n for n in N.todos.filter(empresa_id=empresa_id,
-                                                                     numero__in=[c["numero"] for c in cabecalhos])}
+        existentes = {(n.tipo, n.serie, n.numero): n for n in N.todos.filter(empresa_id=empresa_id,
+                                                                             numero__in=[c["numero"] for c in cabecalhos])}
         for c in cabecalhos:
-            n = existentes.get((c["serie"], c["numero"]))
+            c.setdefault("tipo", "saida")
+            n = existentes.get((c["tipo"], c["serie"], c["numero"]))
             era = n.situacao if n else None
+            if c["situacao"] == N.DEVOLUCAO and c["tipo"] == "entrada" and era is None and c["emissao"] >= hoje - timedelta(days=3):
+                c["devolucao_vista_em"] = agora
             if n is None:
                 n = N(empresa_id=empresa_id, **c)
             else:
@@ -433,8 +453,33 @@ def gravar_notas(cabecalhos, empresa_id, hoje=None) -> tuple[int, list]:
                     novas_canceladas.append(n)
             elif c["situacao"] != N.CANCELADA:
                 n.cancelamento_visto_em = None
+            if c.get("devolucao_vista_em"):
+                novas_devolucoes.append(n)
             n.save()
-    return len(cabecalhos), novas_canceladas
+            existentes[(c["tipo"], c["serie"], c["numero"])] = n
+    return len(cabecalhos), novas_canceladas, novas_devolucoes
+
+
+def buscar_notas_extras(de: date, ate: date) -> list[dict]:
+    """Cabeçalhos que a leitura do faturamento não traz: as NF-e de saída CANCELADAS (o Omie só devolve as canceladas
+    com filtrar_por_status="C") e as notas de ENTRADA de devolução de cliente (finalidade 4)."""
+    clis, vends = mapa_clientes(), mapa_vendedores()
+    out = []
+    base = {"dEmiInicial": br(de), "dEmiFinal": br(ate), "apenas_importado_api": "N"}
+    for nf in paginar("produtos/nfconsultar/", "ListarNF", "nfCadastro", dict(base, tpNF="1", filtrar_por_status="C"), por_pagina=100):
+        c = cabecalho_nf(nf, clis, vends)
+        if c:
+            from .models import NotaFiscalOmie as N
+            c["situacao"] = N.CANCELADA          # veio da lista de canceladas
+            c["cancelada_em"] = c["cancelada_em"] or None
+            out.append(c)
+    for nf in paginar("produtos/nfconsultar/", "ListarNF", "nfCadastro", dict(base, tpNF="0", filtrar_por_status="N"), por_pagina=100):
+        if str((nf.get("ide") or {}).get("finNFe") or "") != "4":
+            continue                             # só as notas de devolução (entradas de compra ficam de fora)
+        c = cabecalho_nf(nf, clis, vends, tipo="entrada")
+        if c:
+            out.append(c)
+    return out
 
 
 def url_danfe(nota) -> str:
@@ -539,9 +584,14 @@ def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, regis
         rows = buscar_vendas(de, ate, notas)
         # Troca só o que veio do Omie; a planilha fica escondida nesses dias (recibos da planilha continuam valendo)
         ap = fontes.substituir_omie("vendas", de, ate, rows, eid)
-        n_nf, canceladas = gravar_notas(notas, eid)
+        try:
+            notas += buscar_notas_extras(de, ate)
+        except Exception as e:   # as canceladas e devoluções não podem derrubar o faturamento
+            saida(f"Notas canceladas/devoluções: {e}")
+        n_nf, canceladas, devolucoes = gravar_notas(notas, eid)
         partes.append(f"Faturamento: {len(rows)} itens de NF ({ap} substituídos); {n_nf} notas"
-                      + (f", {len(canceladas)} cancelada{'s' if len(canceladas) != 1 else ''} agora" if canceladas else ""))
+                      + (f", {len(canceladas)} cancelada{'s' if len(canceladas) != 1 else ''} agora" if canceladas else "")
+                      + (f", {len(devolucoes)} devoluç{'ões' if len(devolucoes) != 1 else 'ão'} nova{'s' if len(devolucoes) != 1 else ''}" if devolucoes else ""))
         saida(partes[-1])
     return "; ".join(partes)
 

@@ -64,6 +64,7 @@ class EmpresasTest(TestCase):
         with mock.patch("erp.omie.empresa_das_chaves", side_effect=f.empresa), \
                 mock.patch("erp.omie.buscar_fluxo", side_effect=f.fluxo), \
                 mock.patch("erp.omie.buscar_vendas", return_value=[]), \
+                mock.patch("erp.omie.buscar_notas_extras", return_value=[]), \
                 mock.patch("erp.omie.atualizar_saldos", return_value=0), \
                 mock.patch("erp.omie.sincronizar_estoque", return_value=""), \
                 mock.patch("erp.omie.sincronizar_pedidos", side_effect=f.pedidos_omie), \

@@ -1570,7 +1570,10 @@ class NotaFiscalOmie(models.Model):
     pedido = models.CharField(max_length=60, blank=True)
     valor = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     itens = models.PositiveIntegerField(default=0)
+    tipo = models.CharField(max_length=7, choices=[("saida", "Saída"), ("entrada", "Entrada")], default="saida", db_index=True)
+    nf_referenciada = models.CharField("chave da NF referenciada", max_length=60, blank=True, db_index=True)
     cancelamento_visto_em = models.DateTimeField("ERP viu o cancelamento em", null=True, blank=True, db_index=True)
+    devolucao_vista_em = models.DateTimeField("ERP viu a devolução em", null=True, blank=True, db_index=True)
     sincronizado_em = models.DateTimeField(auto_now=True)
 
     objects = com_filtro(PorEmpresa)("cliente", "cnpj_cpf")
@@ -1579,7 +1582,11 @@ class NotaFiscalOmie(models.Model):
     class Meta:
         db_table = "nota_fiscal_omie"
         ordering = ["-emissao", "-numero"]
-        constraints = [models.UniqueConstraint(fields=["empresa", "serie", "numero"], name="nf_empresa_serie_numero")]
+        constraints = [models.UniqueConstraint(fields=["empresa", "tipo", "serie", "numero"], name="nf_empresa_tipo_serie_numero")]
+
+    @property
+    def devolucao_de_cliente(self):
+        return self.situacao == self.DEVOLUCAO and self.tipo == "entrada"
 
     def __str__(self):
         return f"NF {self.numero}"
