@@ -277,9 +277,9 @@ main h1{padding-right:230px}
 /* Seletores no topo: empresas e, abaixo, clientes ocultos (Todas · 01 · 02, só administrador) */
 .seletores{position:absolute;top:14px;right:24px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .seletores .emp-sel{position:static}
-main:has(.cli-sel)>h1{margin-bottom:56px}   /* com os dois seletores, o conteúdo começa abaixo deles */
+main:has(.cli-sel)>h1{padding-right:330px;min-height:96px;margin-bottom:12px}   /* com os dois seletores: o título e os botões PDF/Excel ficam à esquerda deles, e o conteúdo começa abaixo */
 .cli-sel .rot{align-self:center;padding:0 6px 0 10px;font-size:12px;font-weight:600;color:#a1a1aa;text-transform:uppercase;letter-spacing:.04em}
-@media (max-width:800px){.emp-sel,.seletores{position:static;margin:0 0 10px}.seletores{align-items:flex-start}main h1{padding-right:0}main:has(.cli-sel)>h1{margin-bottom:revert}}
+@media (max-width:800px){.emp-sel,.seletores{position:static;margin:0 0 10px}.seletores{align-items:flex-start}main h1{padding-right:0}main:has(.cli-sel)>h1{padding-right:0;min-height:0;margin-bottom:revert}}
 
 /* Hoje: última atualização com o Omie e botão Atualizar agora */
 .card.atualizacao{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
