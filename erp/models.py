@@ -1547,3 +1547,39 @@ class ClienteOculto(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class NotaFiscalOmie(models.Model):
+    """Cabeçalho de cada NF-e de saída do Omie, autorizada ou não (Faturamento → Todas as notas e Notas canceladas).
+    O faturamento (Venda) continua só com as notas válidas; aqui ficam também as canceladas, denegadas e devoluções."""
+    AUTORIZADA, CANCELADA, DENEGADA, DEVOLUCAO = "autorizada", "cancelada", "denegada", "devolucao"
+    SITUACOES = [(AUTORIZADA, "Autorizada"), (CANCELADA, "Cancelada"), (DENEGADA, "Denegada"), (DEVOLUCAO, "Devolução")]
+    empresa = _empresa_fk()
+    id_omie = models.BigIntegerField("id da NF no Omie", null=True, blank=True, db_index=True)
+    numero = models.CharField("número", max_length=20, db_index=True)
+    serie = models.CharField("série", max_length=5, blank=True)
+    chave = models.CharField("chave de acesso", max_length=60, blank=True, db_index=True)
+    emissao = models.DateField("emissão", db_index=True)
+    cancelada_em = models.DateField("cancelada em", null=True, blank=True, db_index=True)
+    situacao = models.CharField("situação", max_length=12, choices=SITUACOES, default=AUTORIZADA, db_index=True)
+    cliente = models.CharField(max_length=300, db_index=True)
+    cnpj_cpf = models.CharField("CNPJ/CPF", max_length=30, blank=True)
+    cidade = models.CharField(max_length=120, blank=True)
+    estado = models.CharField(max_length=2, blank=True)
+    vendedor = models.CharField(max_length=200, blank=True)
+    pedido = models.CharField(max_length=60, blank=True)
+    valor = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    itens = models.PositiveIntegerField(default=0)
+    cancelamento_visto_em = models.DateTimeField("ERP viu o cancelamento em", null=True, blank=True, db_index=True)
+    sincronizado_em = models.DateTimeField(auto_now=True)
+
+    objects = com_filtro(PorEmpresa)("cliente", "cnpj_cpf")
+    todos = models.Manager()
+
+    class Meta:
+        db_table = "nota_fiscal_omie"
+        ordering = ["-emissao", "-numero"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "serie", "numero"], name="nf_empresa_serie_numero")]
+
+    def __str__(self):
+        return f"NF {self.numero}"

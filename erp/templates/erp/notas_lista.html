@@ -1,0 +1,37 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+<form class="card filtros" method="get">
+  <label>{% if canceladas %}Cancelada de{% else %}Emissão de{% endif %}<input type="date" name="de" value="{{ de|date:'Y-m-d' }}"></label>
+  <label>Até<input type="date" name="ate" value="{{ ate|date:'Y-m-d' }}"></label>
+  {% if not canceladas %}<label>Situação<select name="situacao"><option value="">Todas</option>{% for c, r in SITUACOES %}<option value="{{ c }}" {% if c == sit %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Busca<input name="q" value="{{ q }}" placeholder="NF, cliente, CNPJ, chave, pedido"></label>
+  <button class="btn">Filtrar</button><a class="btn sec" href="?">Limpar</a>
+  <a class="btn sec" href="?{{ request.GET.urlencode }}&exportar=1">Exportar Excel</a>
+</form>
+
+{% if canceladas %}
+<div class="kpis">
+  <div class="kpi"><small>Notas canceladas</small><b>{{ total }}</b>{% if novas %}<small class="neg">{{ novas }} cancelada{{ novas|pluralize }} nos últimos 7 dias</small>{% endif %}</div>
+  <div class="kpi"><small>Valor das notas canceladas</small><b>{{ valor|brl }}</b></div>
+</div>
+{% else %}
+<div class="kpis">
+  <div class="kpi"><small>Notas no período</small><b>{{ total }}</b></div>
+  {% for r in resumo %}<a class="kpi" href="?de={{ de|date:'Y-m-d' }}&ate={{ ate|date:'Y-m-d' }}&q={{ q|urlencode }}&situacao={{ r.cod }}" style="text-decoration:none{% if sit == r.cod %};outline:2px solid #e8a46a{% endif %}"><small>{{ r.rotulo }}</small><b>{{ r.n }}</b><small>{{ r.v|brl }}</small></a>{% endfor %}
+</div>
+{% endif %}
+
+<div class="card"><h2>{% if canceladas %}Notas canceladas{% else %}Notas emitidas{% endif %}{% if truncado %} (mostrando 1.000){% endif %}</h2>
+<p class="helptext">Clique no número da nota para ver a DANFE (PDF do Omie) para conferência.</p>
+<div class="tabela"><table>
+<tr><th>Emissão</th>{% if canceladas %}<th>Cancelada em</th>{% endif %}<th>NF</th><th>Situação</th><th>Cliente</th><th>CNPJ/CPF</th><th>Vendedor</th><th>Pedido</th><th class="n">Itens</th><th class="n">Valor</th><th></th></tr>
+{% for n in rows %}<tr{% if n.nova %} style="background:#fef2f2"{% endif %}>
+<td>{{ n.emissao|date:"d/m/Y" }}</td>{% if canceladas %}<td>{{ n.cancelada_em|date:"d/m/Y"|default:"—" }}{% if n.nova %} <b class="neg">novo</b>{% endif %}</td>{% endif %}
+<td><a href="{% url 'fat_danfe' n.pk %}" target="_blank" rel="noopener" title="Ver a DANFE desta nota">{{ n.numero }}{% if n.serie %}<small class="muted">/{{ n.serie }}</small>{% endif %}</a></td>
+<td>{% if n.situacao == "autorizada" %}<span class="ok">Autorizada</span>{% elif n.situacao == "cancelada" %}<span class="neg">Cancelada</span>{% else %}{{ n.get_situacao_display }}{% endif %}</td>
+<td>{{ n.cliente|truncatechars:45 }}</td><td><small>{{ n.cnpj_cpf }}</small></td><td>{{ n.vendedor }}</td><td>{{ n.pedido }}</td>
+<td class="n">{{ n.itens }}</td><td class="n">{{ n.valor|brl }}</td>
+<td><a class="btn sec" style="padding:2px 8px" href="{% url 'fat_danfe' n.pk %}" target="_blank" rel="noopener">Ver nota</a></td></tr>
+{% empty %}<tr><td colspan="{% if canceladas %}11{% else %}10{% endif %}">{% if canceladas %}Nenhuma nota cancelada no período.{% else %}Nenhuma nota no período.{% endif %} As notas chegam na sincronização com o Omie (6h, 12h30 e 18h30).</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}
