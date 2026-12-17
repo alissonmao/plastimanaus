@@ -7,7 +7,7 @@ from . import financeiro as fin
 from . import estoque, favoritos, hoje, kpis, pedidos, problemas_views, resumo, rotina, usuarios, views
 
 from . import almoxarifado as alm
-from . import empresas_views
+from . import empresas_views, ocultos_views
 from . import auditoria, boletos, compras, conector, mcp, oauth, conciliacao, custos, dda, frota, orcamentos, whats
 
 urlpatterns = [
@@ -87,6 +87,9 @@ urlpatterns = [
     path("omie/", views.omie_view, name="omie"),
     path("omie/empresas/", empresas_views.tela, name="empresas_omie"),
     path("empresa/", empresas_views.escolher, name="empresa_escolher"),
+    path("sistema/clientes-ocultos/", ocultos_views.tela, name="clientes_ocultos"),
+    path("sistema/clientes-ocultos/acao/", ocultos_views.acao, name="clientes_ocultos_acao"),
+    path("sistema/clientes-ocultos/escolher/", ocultos_views.escolher, name="clientes_escolher"),
     path("compras/solicitacoes/", compras.solicitacoes, name="cmp_solicitacoes"),
     path("compras/solicitacoes/nova/", compras.solicitar, name="cmp_solicitar"),
     path("compras/solicitacoes/cotar/", compras.para_cotacao, name="cmp_para_cotacao"),

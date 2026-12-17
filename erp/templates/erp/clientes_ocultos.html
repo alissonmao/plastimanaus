@@ -1,0 +1,36 @@
+{% extends "erp/base.html" %}
+{% block conteudo %}
+<div class="card">
+<p>Os clientes marcados aqui <b>somem de todas as telas</b> (faturamento, financeiro, orçamentos e pedidos, Hoje, Problemas e relatórios). A <b>produção</b> (apontamentos e OPs) mostra sempre tudo.</p>
+<p>No topo das páginas, abaixo das empresas, o administrador escolhe <b>Clientes: Todas · 01 · 02</b>:
+<b>Todas</b> mostra todos os clientes; <b>01</b> esconde os marcados (é o padrão); <b>02</b> mostra só os marcados.
+Quem não é administrador fica sempre na <b>01</b> e não vê o seletor.</p>
+<p class="muted">O cliente é reconhecido pelo nome e pelo CNPJ/CPF: as outras grafias do nome que têm o mesmo documento entram juntas.</p>
+</div>
+
+<div class="card"><h2>Marcados ({{ marcados|length }})</h2>
+{% if marcados %}<div class="tabela"><table><tr><th>Cliente</th><th>Grafias reconhecidas</th><th>CNPJ/CPF</th><th>Marcado em</th><th></th></tr>
+{% for c in marcados %}<tr><td><b>{{ c.nome }}</b></td>
+<td><small>{{ c.nomes|join:" · " }}</small></td>
+<td><small>{{ c.docs|join:" · "|default:"—" }}</small></td>
+<td><small>{{ c.criado_em|date:"d/m/Y" }}{% if c.criado_por %} · {{ c.criado_por.get_full_name|default:c.criado_por.username }}{% endif %}</small></td>
+<td><form method="post" action="{% url 'clientes_ocultos_acao' %}">{% csrf_token %}<input type="hidden" name="acao" value="mostrar"><input type="hidden" name="id" value="{{ c.pk }}"><input type="hidden" name="q" value="{{ busca }}">
+<button class="btn sec" onclick="return confirm('Voltar a mostrar {{ c.nome|escapejs }} em todas as opções?')">Tirar da lista</button></form></td></tr>{% endfor %}
+</table></div>
+<form method="post" action="{% url 'clientes_ocultos_acao' %}" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="acao" value="atualizar"><button class="btn sec" title="Procura de novo outras grafias e CNPJs que chegaram do Omie">Atualizar grafias e CNPJs</button></form>
+{% else %}<p class="muted">Nenhum cliente marcado. Procure abaixo.</p>{% endif %}
+</div>
+
+<div class="card"><h2>Marcar clientes</h2>
+<form method="get" class="filtros"><input name="q" value="{{ busca }}" placeholder="Nome ou CNPJ/CPF do cliente" autofocus style="min-width:320px"> <button class="btn">Procurar</button></form>
+{% if busca %}{% if achados %}
+<form method="post" action="{% url 'clientes_ocultos_acao' %}">{% csrf_token %}<input type="hidden" name="acao" value="ocultar"><input type="hidden" name="q" value="{{ busca }}">
+<div class="tabela"><table><tr><th></th><th>Cliente</th><th>CNPJ/CPF</th></tr>
+{% for a in achados %}<tr><td>{% if a.marcado %}✔{% else %}<input type="checkbox" name="nome" value="{{ a.nome }}" id="c{{ forloop.counter }}">{% endif %}</td>
+<td><label for="c{{ forloop.counter }}">{{ a.nome }}</label>{% if a.marcado %} <small class="muted">(já marcado)</small>{% endif %}</td><td><small>{{ a.doc|default:"—" }}</small></td></tr>{% endfor %}
+</table></div>
+<div class="acoes"><button class="btn">Ocultar os selecionados</button></div></form>
+{% elif busca|length < 2 %}<p class="muted">Digite pelo menos 2 letras do nome (ou parte do CNPJ).</p>
+{% else %}<p class="muted">Nenhum cliente encontrado com “{{ busca }}”.</p>{% endif %}{% endif %}
+</div>
+{% endblock %}

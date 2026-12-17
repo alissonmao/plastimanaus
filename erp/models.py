@@ -11,6 +11,7 @@ from django.conf import settings
 from django.db import models
 
 from .empresas import PorEmpresa, atual as empresa_atual
+from .ocultos import OcultaClientes, com_filtro
 
 PROCESSO_EXTRUSAO = "extrusao"
 PROCESSO_CORTE = "corte"
@@ -289,7 +290,7 @@ class Venda(Base):
     origem = models.CharField(max_length=10, choices=ORIGENS, default="planilha", db_index=True)
     sobreposto = models.BooleanField("substituído pelo Omie", default=False, db_index=True)
 
-    objects = Visiveis()
+    objects = com_filtro(Visiveis)("cliente", "cnpj_cpf")
     todos = models.Manager()
 
     class Meta:
@@ -307,6 +308,8 @@ class VendaPlasti(Base):
     valor = models.DecimalField(max_digits=16, decimal_places=2)
     forma_pagamento = models.CharField(max_length=100)
     status = models.CharField(max_length=100, blank=True, null=True)
+
+    objects = OcultaClientes("cliente")
 
     class Meta:
         db_table = "vendas_plasti"
@@ -358,7 +361,7 @@ class FluxoCaixa(Base):
     origem = models.CharField(max_length=10, choices=ORIGENS, default="planilha", db_index=True)
     sobreposto = models.BooleanField("substituído pelo Omie", default=False, db_index=True)
 
-    objects = Visiveis()
+    objects = com_filtro(Visiveis)("fornecedor", "cnpj_cpf")   # recebimentos: o cliente fica em "fornecedor"
     todos = models.Manager()
 
     class Meta:
@@ -434,7 +437,7 @@ class AuditoriaOmie(models.Model):
     alterado_no_omie = models.CharField(max_length=30, blank=True)
     empresa = _empresa_fk()
 
-    objects = PorEmpresa()
+    objects = com_filtro(PorEmpresa)("parte")
 
     class Meta:
         db_table = "auditoria_omie"
@@ -543,7 +546,7 @@ class PedidoOmie(models.Model):
     sincronizado_em = models.DateTimeField(auto_now=True)
 
 
-    objects = PorEmpresa.from_queryset(PedidosAtuais)()
+    objects = com_filtro(PorEmpresa.from_queryset(PedidosAtuais))("cliente", "cnpj_cpf")
 
     class Meta:
         db_table = "pedido_omie"
@@ -812,6 +815,8 @@ class Orcamento(models.Model):
     criado_em = models.DateTimeField(auto_now_add=True)
     alterado_em = models.DateTimeField(auto_now=True)
 
+    objects = OcultaClientes("cliente", "cnpj_cpf")
+
     class Meta:
         db_table = "orcamentos"
         ordering = ["-numero"]
@@ -880,6 +885,8 @@ class PedidoVenda(models.Model):
     criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)
     alterado_em = models.DateTimeField(auto_now=True)
+
+    objects = OcultaClientes("cliente", "cnpj_cpf")
 
     class Meta:
         db_table = "pedidos_venda"
@@ -1165,6 +1172,8 @@ class WaConversa(models.Model):
     arquivada = models.BooleanField(default=False)
     sem_campanha = models.BooleanField("não quer receber campanhas", default=False)
 
+    objects = OcultaClientes("cliente")
+
     class Meta:
         db_table = "wa_conversas"
         ordering = ["-ultima_em"]
@@ -1427,6 +1436,8 @@ class CargaEntrega(models.Model):
     lat = models.FloatField(null=True, blank=True)
     lon = models.FloatField(null=True, blank=True)
 
+    objects = OcultaClientes("cliente")
+
     class Meta:
         db_table = "frota_entregas"
         ordering = ["ordem", "id"]
@@ -1520,3 +1531,19 @@ class OAuthToken(models.Model):
     class Meta:
         db_table = "oauth_tokens"
         ordering = ["-criado"]
+
+
+class ClienteOculto(models.Model):
+    """Cliente marcado em Sistema → Clientes ocultos: some das telas na opção 01 e é o único que aparece na 02 (erp/ocultos.py)."""
+    nome = models.CharField(max_length=300, unique=True)
+    nomes = models.JSONField("grafias do nome", default=list, blank=True)
+    docs = models.JSONField("CNPJ/CPF", default=list, blank=True)
+    criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "cliente_oculto"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome

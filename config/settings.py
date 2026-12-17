@@ -55,6 +55,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "erp.middleware.LoginObrigatorioMiddleware",
     "erp.empresas.EmpresaMiddleware",
+    "erp.ocultos.ClientesMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -71,6 +72,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "erp.context_processors.menu",
                 "erp.empresas.contexto",
+                "erp.ocultos.contexto",
             ],
         },
     },
