@@ -1,6 +1,16 @@
 {% extends "erp/base.html" %}{% load fmt %}
 {% block conteudo %}
 <p class="sub" style="margin-top:-6px">{{ saudacao }} · {{ data_extenso }} · <a href="{% url 'resumo_dia' %}">Resumo do dia</a> · <a href="{% url 'rotina' %}">Minha rotina</a></p>
+<div class="card atualizacao">
+  <div><small class="sub">Última atualização com o Omie</small>
+    <b>{% if atu.completa %}{{ atu.completa|date:"d/m/Y" }} às {{ atu.completa|date:"H:i" }}{% else %}ainda não houve{% endif %}</b>
+    <small class="sub">faturamento, notas fiscais, financeiro, pedidos e estoque{% if atu.financeiro %} · financeiro de novo às {{ atu.financeiro|date:"H:i" }}{% endif %}</small>
+    {% if atu.rodando %}<small class="atu-rodando">⏳ Atualizando agora (começou às {{ atu.rodando|date:"H:i" }})… a página se atualiza sozinha.</small>
+    {% elif atu.erro %}<small class="neg">A última tentativa deu erro: {{ atu.erro }}</small>{% endif %}
+  </div>
+  {% if user.is_staff %}<form method="post" action="{% url 'hoje_atualizar' %}">{% csrf_token %}
+    <button class="btn"{% if atu.rodando %} disabled{% endif %} title="Busca no Omie do mês anterior até hoje">🔄 {% if atu.rodando %}Atualizando…{% else %}Atualizar agora{% endif %}</button></form>{% endif %}
+</div>
 {% for area, itens in blocos %}<h2 class="hoje-area">{{ area }}</h2>
 <div class="kpis">{% for rot, v, tipo, url in itens %}<a class="kpi kpi-link" href="{{ url }}"><small>{{ rot }}</small><b>{% if v is None %}—{% elif tipo == "brl" %}{{ v|brl }}{% elif tipo == "pct" %}{{ v|pct }}{% else %}{{ v|num:0 }}{% endif %}</b></a>{% endfor %}</div>
 {% endfor %}
@@ -14,3 +24,4 @@
 {% empty %}<p class="sub">Nenhuma fila esperando você.</p>{% endfor %}</div>
 </div>
 {% endblock %}
+{% block scripts %}{% if atu.rodando %}<script>setTimeout(function(){ location.reload(); }, 30000);</script>{% endif %}{% endblock %}

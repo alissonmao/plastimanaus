@@ -639,6 +639,27 @@ def cadastro_form(request, nome, pk=None):
 
 
 # ===================================================================== Integração Omie
+def iniciar_sincronizacao(usuario, de, ate, so=""):
+    """Começa a sincronização com o Omie em segundo plano. Devolve (começou?, mensagem)."""
+    import subprocess
+    import sys
+
+    from django.conf import settings as cfg
+
+    from . import omie
+    from .models import SincronizacaoOmie
+    if not omie.configurado():
+        return False, "Chaves do Omie não configuradas no servidor."
+    omie.marcar_interrompidas()
+    if omie.em_andamento():
+        return False, "Já existe uma atualização com o Omie em andamento. Aguarde terminar."
+    reg = SincronizacaoOmie.objects.create(de=min(de, ate), ate=max(de, ate), usuario=usuario)
+    cmd = [sys.executable, str(cfg.BASE_DIR / "manage.py"), "sincronizar_omie", "--registro", str(reg.pk),
+           "--de", reg.de.isoformat(), "--ate", reg.ate.isoformat()] + (["--so", so] if so else [])
+    subprocess.Popen(cmd, cwd=cfg.BASE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return True, "Atualização com o Omie iniciada. Leva alguns minutos; a página se atualiza sozinha."
+
+
 def omie_view(request):
     import subprocess
     import sys
@@ -653,16 +674,8 @@ def omie_view(request):
     if request.method == "POST":
         de, ate = _data(request.POST.get("de"), de_pad), _data(request.POST.get("ate"), hoje)
         so = request.POST.get("so", "")
-        if not omie.configurado():
-            messages.error(request, "Chaves do Omie não configuradas no servidor.")
-        elif omie.em_andamento():
-            messages.error(request, "Já existe uma sincronização em andamento.")
-        else:
-            reg = SincronizacaoOmie.objects.create(de=min(de, ate), ate=max(de, ate), usuario=request.user.username)
-            cmd = [sys.executable, str(cfg.BASE_DIR / "manage.py"), "sincronizar_omie", "--registro", str(reg.pk),
-                   "--de", reg.de.isoformat(), "--ate", reg.ate.isoformat()] + (["--so", so] if so else [])
-            subprocess.Popen(cmd, cwd=cfg.BASE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-            messages.success(request, "Sincronização iniciada. Atualize a página em alguns minutos.")
+        ok, msg = iniciar_sincronizacao(request.user.username, de, ate, so)
+        (messages.success if ok else messages.error)(request, msg)
         return redirect("omie")
     omie.marcar_interrompidas()
     ultimas = SincronizacaoOmie.objects.all()[:20]
