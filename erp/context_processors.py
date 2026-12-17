@@ -16,6 +16,7 @@ GRUPOS = {
     "custos": ("Custos", [("custo_operacional", "Custo operacional"), ("custo_painel", "Painel de custos"),
                           ("custo_classificacao", "Classificação das contas")]),
     "vendas": ("Faturamento", [("vendas", "Visão geral"), ("fat_emitidas", "Todas as notas emitidas"), ("fat_canceladas", "Notas canceladas"),
+                               ("fat_devolvidas", "Notas devolvidas"),
                                ("fat_notas", "Notas faturadas (itens)"), ("fat_clientes", "Clientes"),
                                ("fat_vendedores", "Vendedores"), ("fat_produtos", "Produtos")]),
     "pedidos": ("Orçamentos e pedidos", [("orc_lista", "Orçamentos"), ("orc_funil", "Funil"), ("ped_lista", "Pedidos de venda"),

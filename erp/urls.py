@@ -62,6 +62,7 @@ urlpatterns = [
     path("faturamento/notas/", fat.notas, name="fat_notas"),
     path("faturamento/notas-emitidas/", notas_fiscais.emitidas, name="fat_emitidas"),
     path("faturamento/notas-canceladas/", notas_fiscais.canceladas, name="fat_canceladas"),
+    path("faturamento/notas-devolvidas/", notas_fiscais.devolvidas, name="fat_devolvidas"),
     path("faturamento/nota/<int:pk>/danfe/", notas_fiscais.danfe, name="fat_danfe"),
     path("faturamento/pedidos/", pedidos.lista, name="fat_pedidos"),
     path("vendas/orcamentos/", orcamentos.lista, name="orc_lista"),
