@@ -341,6 +341,9 @@ def buscar_fluxo(de: date, ate: date) -> list[dict]:
 
 
 # --------------------------------------------------------------------- faturamento
+LINHAS_PADRAO = ("Sacola", "Saco de lixo", "Outros sacos", "Bobina", "Masterbatch")
+
+
 def _historico_produtos():
     """Linha, grupo, cor, produto simplificado e kg/unidade já usados nas planilhas, por código do produto."""
     hist = {}
@@ -351,6 +354,18 @@ def _historico_produtos():
         if v.kg and v.quantidade:
             kg[cod][0] += v.kg; kg[cod][1] += v.quantidade
     return hist, {c: k / q for c, (k, q) in kg.items() if q}
+
+
+def _chave_linha(s) -> str:
+    """'BOBINAS' e 'Bobina', 'SACOS DE LIXO' e 'Saco de lixo' dão a mesma chave (sem acento, minúsculas, singular)."""
+    return " ".join(p[:-1] if len(p) > 3 and p.endswith("s") else p for p in sem_acento(s).split())
+
+
+def linha_padrao(nome, conhecidas=None) -> str | None:
+    """Nome de linha trocado pela forma usada nas telas (BOBINAS → Bobina, SACOLAS → Sacola); sem equivalente, fica como veio."""
+    if not nome:
+        return nome
+    return {_chave_linha(l): l for l in (conhecidas or LINHAS_PADRAO)}.get(_chave_linha(nome), nome)
 
 
 def buscar_vendas(de: date, ate: date) -> list[dict]:
@@ -378,7 +393,7 @@ def buscar_vendas(de: date, ate: date) -> list[dict]:
             peso = kg_un.get(cod) or (dec(cad.get("peso_liq")) or None)
             rows.append(dict(
                 data=data_nf, cliente=cli.get("razao_social") or dest.get("cRazao") or "—",
-                produto=f"{cod} - {p.get('xProd', '').strip()}", linha=linha or cad.get("descricao_familia") or "(sem linha)",
+                produto=f"{cod} - {p.get('xProd', '').strip()}", linha=linha_padrao(linha or cad.get("descricao_familia")) or "(sem linha)",
                 quantidade=qtd, valor_unitario=dec(p.get("vUnCom")), total=dec(p.get("vTotItem") or p.get("vProd")),
                 kg=(qtd * peso).quantize(Decimal("0.001")) if peso else None,
                 familia=familia or cod, descricao=p.get("xProd") or None, grupo=grupo, cor=cor, produto_simplificado=simpl,

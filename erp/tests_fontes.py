@@ -46,3 +46,15 @@ class DuasFontesTest(TestCase):
         a = fontes.importar_planilha("fluxo", [fluxo(date(2026, 12, 2), 480), fluxo(date(2026, 12, 12), 90)])
         self.assertEqual((a["usados"], a["escondidos"]), (1, 1))
         self.assertEqual(sorted(int(r.valor_conta) for r in FluxoCaixa.objects.all()), [90, 500])
+
+
+class LinhaPadraoTest(TestCase):
+    def test_familias_do_omie_viram_as_linhas_das_telas(self):
+        from .omie import linha_padrao
+        self.assertEqual(linha_padrao("BOBINAS"), "Bobina")
+        self.assertEqual(linha_padrao("SACOLAS"), "Sacola")
+        self.assertEqual(linha_padrao("SACOS DE LIXO"), "Saco de lixo")
+        self.assertEqual(linha_padrao("Bobina"), "Bobina")
+        self.assertEqual(linha_padrao("MASTERBATCH"), "Masterbatch")
+        self.assertEqual(linha_padrao("TAMPAS"), "TAMPAS")   # sem equivalente: fica como veio
+        self.assertIsNone(linha_padrao(None))
