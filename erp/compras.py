@@ -320,7 +320,9 @@ def ler_resposta(leitura_pk, nome, dados):
     except Exception as e:  # rede, chave, arquivo: fica registrado na tela
         le.status, le.erro = "erro", f"{type(e).__name__}: {str(e)[:250]}"
     le.save()
-    connection.close()
+    import sys
+    if "test" not in sys.argv:
+        connection.close()   # leitura em segundo plano: a conexão é da thread que termina aqui (nos testes roda junto)
 
 
 @require_POST

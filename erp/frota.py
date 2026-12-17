@@ -23,6 +23,7 @@ from django.db import transaction
 from django.db.models import Max, Q, Sum
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from .seguro import voltar as voltar_seguro
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -214,7 +215,7 @@ def abastecimentos(request):
                                          motorista=Motorista.objects.filter(pk=request.POST.get("motorista") or None).first() or v.motorista, por=request.user)
             v.subir_km(km)
             messages.success(request, "Abastecimento registrado.")
-        return redirect(request.POST.get("voltar") or "frota_abastecimentos")
+        return redirect(voltar_seguro(request, "frota_abastecimentos"))
     de = _data(request.GET.get("de"), mes_atual()[0])
     ate = _data(request.GET.get("ate"), mes_atual()[1])
     vid = request.GET.get("v", "")
@@ -349,7 +350,7 @@ def carga(request, pk):
         elif a == "cancelar" and c.situacao == "montando":
             c.situacao = "cancelada"
             c.save()
-        return redirect(request.POST.get("voltar") or reverse("frota_carga", args=[c.pk]))
+        return redirect(voltar_seguro(request, reverse("frota_carga", args=[c.pk])))
     ents = list(c.entregas.select_related("pedido"))
     return render(request, "erp/frota_carga.html", dict(titulo=f"Carga {c.numero}", c=c, ents=ents, peso=sum((e.peso_kg or Z for e in ents), Z)))
 

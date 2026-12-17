@@ -13,7 +13,7 @@ grep -q '^WA_TOKEN=.\{20,\}' .env || echo "WA_TOKEN=$(.venv/bin/python -c 'impor
 .venv/bin/python manage.py migrate --noinput
 .venv/bin/python manage.py collectstatic --noinput -v0
 chown -R plastimanaus:www-data /opt/plastimanaus
-cp deploy/omie-sync.service deploy/omie-sync.timer deploy/secretaria-rotinas.service deploy/secretaria-rotinas.timer deploy/omie-auditoria.service deploy/omie-auditoria.timer deploy/plastimanaus-autopublicar.service deploy/plastimanaus-autopublicar.timer deploy/plastimanaus-whats.service deploy/whats-avisos.service deploy/whats-avisos.timer /etc/systemd/system/
+cp deploy/omie-sync.service deploy/omie-sync.timer deploy/secretaria-rotinas.service deploy/secretaria-rotinas.timer deploy/omie-auditoria.service deploy/omie-auditoria.timer deploy/plastimanaus-autopublicar.service deploy/plastimanaus-autopublicar.timer deploy/plastimanaus-whats.service deploy/whats-avisos.service deploy/whats-avisos.timer deploy/plastimanaus-backup.service deploy/plastimanaus-backup.timer /etc/systemd/system/
 systemctl daemon-reload
 # Compressão e HTTP/2 no nginx (testado antes de aplicar; se o nginx recusar, nada muda)
 bash deploy/nginx-desempenho.sh || true
@@ -25,6 +25,8 @@ systemctl enable --now omie-auditoria.timer >/dev/null 2>&1 || true
 systemctl enable --now omie-sync.timer >/dev/null 2>&1 || true
 # Publicação automática: o servidor confere o GitHub a cada 5 minutos e publica sozinho o que for enviado para main
 systemctl enable --now plastimanaus-autopublicar.timer >/dev/null 2>&1 || true
+# Cópia de segurança diária às 2h (banco, anexos e .env em /var/backups/plastimanaus; veja deploy/backup.sh)
+systemctl enable --now plastimanaus-backup.timer >/dev/null 2>&1 || true
 # Avisos do sistema pela Z-API (resumo do dia e críticos; só manda se ligado em WhatsApp → Configuração)
 systemctl enable --now whats-avisos.timer >/dev/null 2>&1 || true
 # WhatsApp dos vendedores (QR code): precisa do Node 20 ou mais novo

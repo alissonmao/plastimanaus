@@ -2,6 +2,7 @@ from django.urls import NoReverseMatch, reverse
 
 from secretaria.acesso import tem_secretaria
 
+from . import acesso
 from .cadastros import CADASTROS
 
 # Telas parecidas viram abas no topo da página; no menu lateral aparece só o grupo, que leva à primeira aba.
@@ -91,12 +92,12 @@ def grupo_da_pagina(path):
     return melhor
 
 
-def abas_da_pagina(path):
+def abas_da_pagina(path, user=None):
     """Abas para o topo da página atual."""
     melhor = grupo_da_pagina(path)
     if melhor is None:
         return None
-    abas = abas_do_grupo(melhor)
+    abas = abas_do_grupo(melhor) if user is None else [a for a in abas_do_grupo(melhor) if acesso.pode(user, a[0])]
     if len(abas) < 2:
         return None
     ativos = [u for u, _ in abas if _ativo(path, u)]
@@ -119,7 +120,7 @@ def menu(request):
         links = []
         for item in itens:
             if item[0] == "g":
-                abas = abas_do_grupo(item[1])
+                abas = [a for a in abas_do_grupo(item[1]) if acesso.pode(request.user, a[0])]
                 if not abas:
                     continue
                 url = abas[0][0]
@@ -128,7 +129,7 @@ def menu(request):
                 continue
             rota, rotulo, args = item
             url = _url(rota, args)
-            if not url:
+            if not url or not acesso.pode(request.user, url):
                 continue
             links.append(dict(url=url, label=rotulo,
                               ativo=path == url or (titulo != "Painel" and url != "/" and path.startswith(url) and len(url) > 1)))
@@ -164,5 +165,5 @@ def menu(request):
             secoes[-1]["aberta"] = True
         secoes[-1]["itens"].append(dict(url="/admin/", label="Administração", ativo=False))
     return {"menu": secoes, "tem_secretaria": secretaria, "favorito_atual": any(f.url == path for f in favs),
-            "abas_tela": abas_da_pagina(path),
+            "abas_tela": abas_da_pagina(path, request.user),
             "rotina_abas": [dict(url=f.url, titulo=f.titulo) for f in favs]}

@@ -1,0 +1,9 @@
+{% extends "erp/base.html" %}
+{% block titulo_pagina %}<h1>Sem acesso</h1>{% endblock %}
+{% block conteudo %}
+<div class="card">
+<p>Seu usuário não tem acesso a esta tela{% if area and area != "admin" %} (área <b>{{ area }}</b>){% elif area == "admin" %} (só administrador){% endif %}.</p>
+<p>Se precisar, peça ao administrador para liberar a área em <b>Cadastros → Usuários</b>.</p>
+<div class="acoes"><a class="btn" href="{% url 'hoje' %}">Voltar para Hoje</a></div>
+</div>
+{% endblock %}

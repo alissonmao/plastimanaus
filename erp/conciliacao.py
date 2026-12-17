@@ -24,6 +24,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from .seguro import voltar as voltar_seguro
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -295,7 +296,7 @@ def importar_view(request):
             messages.success(request, f"{BANCOS[o['banco']]} conta {o['conta']}: {len(o['linhas'])} lançamentos de {de:%d/%m} a {ate:%d/%m}. {conf}")
         except Exception as e:  # arquivo ruim: avisa e segue com os outros
             messages.error(request, f"{f.name}: {e}")
-    return redirect(request.POST.get("voltar") or "fin_conciliacao")
+    return redirect(voltar_seguro(request, "fin_conciliacao"))
 
 
 @require_POST
@@ -306,7 +307,7 @@ def conferir(request, pk):
     else:
         l.conferido, l.obs, l.conferido_por, l.conferido_em = True, (request.POST.get("obs") or "Conferido à mão")[:300], request.user, timezone.now()
     l.save()
-    return redirect(request.POST.get("voltar") or "fin_conciliacao")
+    return redirect(voltar_seguro(request, "fin_conciliacao"))
 
 
 def pendentes_conciliacao(hoje=None):

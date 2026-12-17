@@ -15,6 +15,13 @@ com as mesmas tabelas, IDs e regras de cálculo.
 | Relatórios | `/relatorios/` | Apontamentos agrupados por setor, máquina, turno… |
 | Cadastros | `/cadastros/<nome>/` | Máquinas, famílias, setores, turnos, produtos, cores, tipos de sacola, medidas, clientes, OPs |
 
+## Acesso por área
+
+Cada usuário abre só as áreas marcadas em **Cadastros → Usuários** (Financeiro, Vendas, Produção, Estoque, Compras, Logística, Cadastro).
+Administrador abre tudo; vendedor ligado ao Omie já tem Vendas. Sem a área, o menu esconde as telas e o endereço direto mostra
+"Sem acesso". Hoje, Problemas, Rotina, Secretaria, solicitação de material e o app do motorista ficam abertos (cada tela filtra o que mostra).
+Consultar cadastros é livre; incluir, alterar e excluir pede a área Cadastro. Regras em `erp/acesso.py`.
+
 Regras portadas do Lovable (em `erp/calculos.py`):
 - perdas = apara + alça + borra; kg/milheiro = lar × comp × esp ÷ 1000 (só Corte);
 - horas trabalhadas = kg ÷ capacidade kg/h; utilização = horas trabalhadas ÷ horas do turno;
@@ -52,6 +59,14 @@ bash /opt/plastimanaus/deploy/atualizar.sh
 
 Depois da primeira vez, o servidor confere o GitHub a cada 5 minutos e publica sozinho o que for enviado para `main`
 (serviço `plastimanaus-autopublicar.timer`; histórico em `journalctl -u plastimanaus-autopublicar`).
+
+Antes de publicar, o servidor roda os testes da versão nova numa cópia à parte; se algum falhar, não publica
+(e espera a próxima versão). O GitHub também roda os testes a cada envio (Actions → Testes).
+
+**Cópia de segurança:** todo dia às 2h (`plastimanaus-backup.timer`) o `deploy/backup.sh` guarda o banco, os anexos e o `.env`
+em `/var/backups/plastimanaus/AAAA-MM-DD/` e mantém 14 dias. Para mandar também para fora do servidor (recomendado),
+instale o `rclone`, configure um destino criptografado e coloque `BACKUP_RCLONE_DESTINO=` no `.env`.
+Rodar na hora: `systemctl start plastimanaus-backup`; histórico: `journalctl -u plastimanaus-backup`. Como restaurar: veja o começo do script.
 
 A cada atualização, `deploy/nginx-desempenho.sh` liga a compressão (gzip) de estilos, scripts e dados e o HTTP/2 no HTTPS do ERP;
 cada ajuste é testado com `nginx -t` e, se o nginx recusar, a configuração volta como estava.

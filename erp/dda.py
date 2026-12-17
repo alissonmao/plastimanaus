@@ -21,6 +21,7 @@ from xml.etree import ElementTree as ET
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from .seguro import voltar as voltar_seguro
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -337,7 +338,7 @@ def acao(request, pk):
         b.nn_motivo, b.nn_obs, b.nn_em, b.nn_por = "", "", None, ""
         DdaNaoNosso.objects.filter(cnpj=b.cnpj).delete()
     b.save()
-    return redirect(request.POST.get("voltar") or "fin_dda")
+    return redirect(voltar_seguro(request, "fin_dda"))
 
 
 def alertas(hoje=None):
