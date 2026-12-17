@@ -5,13 +5,16 @@ Os módulos registram filas em FILAS: função(user) -> dict(titulo, n, valor?, 
 Um bloco que falha não derruba os outros.
 """
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import Sum
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from . import problemas as PB
 from .models import Apontamento, FluxoCaixa, PedidoOmie, Venda
@@ -111,7 +114,40 @@ def tela(request):
         log.exception("Hoje: problemas")
         acao = []
     saud = "Bom dia" if agora.hour < 12 else ("Boa tarde" if agora.hour < 18 else "Boa noite")
+    atualizacao = situacao_atualizacao()
     return render(request, "erp/hoje.html", dict(
         titulo="Hoje", saudacao=f"{saud}, {request.user.first_name or request.user.username}",
         data_extenso=f"{DIAS[agora.weekday()]}, {agora.day} de {MESES[agora.month - 1]} de {agora.year}",
-        acao=acao, filas=filas(request.user), blocos=numeros(request.user)))
+        acao=acao, filas=filas(request.user), blocos=numeros(request.user), atu=atualizacao))
+
+
+def situacao_atualizacao():
+    """Última atualização completa com o Omie (faturamento, notas, financeiro, estoque) e se há uma rodando agora."""
+    from . import omie
+    from .models import SincronizacaoOmie as S
+    try:
+        omie.marcar_interrompidas()
+        completa = S.objects.filter(status="ok").exclude(usuario="auditoria").exclude(fim=None).order_by("-fim").first()
+        fin = S.objects.filter(status="ok", usuario="auditoria").exclude(fim=None).order_by("-fim").first()
+        rodando = S.objects.filter(status="rodando").order_by("-inicio").first()
+        erro = S.objects.exclude(usuario="auditoria").exclude(fim=None).order_by("-fim").first()
+        return dict(completa=completa.fim if completa else None,
+                    financeiro=fin.fim if fin and (not completa or fin.fim > completa.fim) else None,
+                    rodando=rodando.inicio if rodando else None,
+                    erro=erro.mensagem[:300] if erro and erro.status == "erro" else "")
+    except Exception:
+        log.exception("Hoje: situação da atualização")
+        return {}
+
+
+@require_POST
+def atualizar(request):
+    """Botão "Atualizar agora" da tela Hoje: sincronização completa com o Omie (só administrador)."""
+    from .views import iniciar_sincronizacao
+    if not request.user.is_staff:
+        raise PermissionDenied
+    hoje = date.today()
+    de = (hoje.replace(day=1) - timedelta(days=1)).replace(day=1)   # do mês anterior até hoje, como a sincronização agendada
+    ok, msg = iniciar_sincronizacao(request.user.username, de, hoje)
+    (messages.success if ok else messages.error)(request, msg)
+    return redirect("hoje")
