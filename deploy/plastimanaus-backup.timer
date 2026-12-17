@@ -1,0 +1,10 @@
+[Unit]
+Description=Cópia de segurança do ERP Plasti Manaus todo dia às 2h
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 America/Manaus
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

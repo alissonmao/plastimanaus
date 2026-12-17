@@ -15,6 +15,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from .seguro import voltar as voltar_seguro
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -119,26 +120,26 @@ def movimentar(request):
     tipo, qt = request.POST.get("tipo"), _dec(request.POST.get("quantidade"))
     if not qt or qt <= 0:
         messages.error(request, "Informe a quantidade.")
-        return redirect(request.POST.get("voltar") or "alm_estoque")
+        return redirect(voltar_seguro(request, "alm_estoque"))
     kw = dict(pessoa=request.POST.get("pessoa", "")[:120], setor=request.POST.get("setor", "")[:80],
               maquina=Maquina.objects.filter(pk=request.POST.get("maquina") or None).first(), motivo=request.POST.get("motivo", "")[:200],
               nota_fiscal=request.POST.get("nota_fiscal", "")[:40])
     if tipo == "entrada":
         if not kw["motivo"]:
             messages.error(request, "Entrada sem pedido precisa de motivo.")
-            return redirect(request.POST.get("voltar") or "alm_estoque")
+            return redirect(voltar_seguro(request, "alm_estoque"))
         entrada(it, qt, request.user, _dec(request.POST.get("custo")), sem_pedido=True, **kw)
         messages.success(request, f"Entrada de {qt} {it.unidade} de {it.descricao} (sem pedido, sinalizada).")
     elif tipo == "saida":
         if qt > disponivel(it.pk):
             messages.error(request, f"Disponível de {it.descricao}: {disponivel(it.pk)} {it.unidade}. A saída passa do disponível.")
-            return redirect(request.POST.get("voltar") or "alm_estoque")
+            return redirect(voltar_seguro(request, "alm_estoque"))
         MovimentoAlmox.objects.create(item=it, tipo="saida", quantidade=-qt, custo_unit=it.custo_medio, por=request.user, **kw)
         messages.success(request, f"Saída de {qt} {it.unidade} de {it.descricao}.")
     elif tipo == "devolucao":
         MovimentoAlmox.objects.create(item=it, tipo="devolucao", quantidade=qt, custo_unit=it.custo_medio, por=request.user, **kw)
         messages.success(request, f"Devolução de {qt} {it.unidade} de {it.descricao}.")
-    return redirect(request.POST.get("voltar") or "alm_estoque")
+    return redirect(voltar_seguro(request, "alm_estoque"))
 
 
 def entregas(request):

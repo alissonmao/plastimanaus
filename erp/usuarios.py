@@ -18,9 +18,11 @@ AREAS = [a for a in _TODAS if a not in AREAS_SO_ADMIN]  # Financeiro, Vendas, Pr
 class UsuarioForm(forms.ModelForm):
     secretaria = forms.BooleanField(label="Acesso à Secretaria", required=False,
                                     help_text="E-mail, agenda, lembretes, diário e Angel. Cada usuário vê só os próprios dados.")
-    areas = forms.MultipleChoiceField(label="Áreas em Problemas para resolver", required=False, choices=[(a, a) for a in AREAS],
+    areas = forms.MultipleChoiceField(label="Áreas que a pessoa acessa", required=False, choices=[(a, a) for a in AREAS],
                                       widget=forms.CheckboxSelectMultiple,
-                                      help_text="Quais avisos a pessoa vê. Administrador vê todos.")
+                                      help_text="Telas e avisos que a pessoa abre. Sem a área, o menu esconde as telas e o endereço "
+                                                "direto mostra \"Sem acesso\". Cadastro: incluir, alterar e excluir cadastros "
+                                                "(consultar é livre). Vendedor ligado ao Omie já tem Vendas. Administrador abre tudo.")
     vendedor = forms.CharField(label="Vendedor (nome no Omie)", required=False, max_length=200,
                                help_text="Preencha só para vendedor: ele verá apenas os avisos da própria carteira.")
     senha1 = forms.CharField(label="Nova senha", required=False, strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
