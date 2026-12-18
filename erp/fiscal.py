@@ -17,6 +17,7 @@ from . import calculos as C
 from . import planilhas as P
 from .kpis import mes_anterior, opcoes_meses
 from .models import NotaFiscalOmie as N
+from .models import Venda
 
 Z = Decimal(0)
 IMPOSTOS = [("icms", "ICMS"), ("icms_st", "ICMS ST"), ("ipi", "IPI"), ("pis", "PIS"), ("cofins", "COFINS")]
@@ -148,6 +149,8 @@ def resumo(request):
         s["rot"] = f"{C.MESES[d.month - 1]}/{d.year}"
         s["mes"] = d.strftime("%Y-%m")
         s["sem_impostos"] = saidas(d, f).filter(impostos_lidos=False).count()
+        # mês com faturamento no ERP mas sem nenhuma nota guardada: as notas desse mês ainda não foram buscadas no Omie
+        s["sem_notas"] = not s["n"] and Venda.objects.filter(data__range=(d, f), tipo_documento__icontains="nota").exists()
         serie.append(s)
         d = mes_anterior(d)
     graf = list(reversed(serie))
@@ -155,11 +158,12 @@ def resumo(request):
     tot12 = {c: sum((g[c] for g in serie), Z) for c in CAMPOS + ["impostos", "n"]}
     tot12["carga"] = (tot12["impostos"] / tot12["valor"]) if tot12["valor"] else None
     faltam_impostos = any(s["sem_impostos"] for s in serie)
+    meses_sem_notas = [s["rot"] for s in serie if s["sem_notas"]]
     return render(request, "erp/fiscal_resumo.html", _ctx(
         request, "Fiscal", ini, hoje, m=m, a=a, var_valor=_var(m["valor"], a["valor"]), var_imp=_var(m["impostos"], a["impostos"]),
         pis_cofins=m["pis"] + m["cofins"], dev_n=dev["n"], dev_v=dev["v"] or Z, liquido=m["valor"] - (dev["v"] or Z), pend=pend, n_pend=n_pend,
         n_canc=len(pend["canceladas"]), por_empresa=por_empresa, serie=serie, tot12=tot12, grafico=grafico,
-        faltam_impostos=faltam_impostos, IMPOSTOS=IMPOSTOS, comparando_parcial=parcial))
+        faltam_impostos=faltam_impostos, meses_sem_notas=list(reversed(meses_sem_notas)), IMPOSTOS=IMPOSTOS, comparando_parcial=parcial))
 
 
 def por_uf(request):
@@ -219,7 +223,7 @@ def buscar_12_meses(request):
     de = hoje.replace(day=1)
     for _ in range(11):
         de = mes_anterior(de)
-    ok, msg = iniciar_sincronizacao(request.user.username, de, hoje, "vendas")
+    ok, msg = iniciar_sincronizacao(request.user.username, de, hoje, "notas")   # só notas e impostos; o faturamento fica como está
     (messages.success if ok else messages.error)(request, msg if not ok else
-                                                 "Busca dos últimos 12 meses iniciada (faturamento e notas). Pode levar alguns minutos.")
+                                                 "Busca das notas e impostos dos últimos 12 meses iniciada. Pode levar alguns minutos; o faturamento não é alterado.")
     return redirect("fiscal")

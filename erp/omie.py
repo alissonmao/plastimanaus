@@ -567,7 +567,7 @@ def substituir(modelo, campo_data, de, ate, rows, manter=None):
     return apagados
 
 
-def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, registro=None, empresa=None) -> str:
+def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, registro=None, empresa=None, so_notas=False) -> str:
     """Sincroniza o período de uma empresa (a de `com_empresa`, se não vier `empresa`)."""
     if not configurado():
         raise OmieErro("Cadastre as chaves do Omie em Sistema → Integrações (chaves)")
@@ -593,14 +593,15 @@ def sincronizar(de: date, ate: date, fluxo=True, vendas=True, saida=print, regis
         from . import fontes
         notas = []
         rows = buscar_vendas(de, ate, notas)
-        # Troca só o que veio do Omie; a planilha fica escondida nesses dias (recibos da planilha continuam valendo)
-        ap = fontes.substituir_omie("vendas", de, ate, rows, eid)
+        # Troca só o que veio do Omie; a planilha fica escondida nesses dias (recibos da planilha continuam valendo).
+        # so_notas (busca do Fiscal): guarda só as notas e os impostos, sem regravar o faturamento do período.
+        ap = 0 if so_notas else fontes.substituir_omie("vendas", de, ate, rows, eid)
         try:
             notas += buscar_notas_extras(de, ate)
         except Exception as e:   # as canceladas e devoluções não podem derrubar o faturamento
             saida(f"Notas canceladas/devoluções: {e}")
         n_nf, canceladas, devolucoes = gravar_notas(notas, eid)
-        partes.append(f"Faturamento: {len(rows)} itens de NF ({ap} substituídos); {n_nf} notas"
+        partes.append((f"Notas fiscais (só notas e impostos): {n_nf} notas" if so_notas else f"Faturamento: {len(rows)} itens de NF ({ap} substituídos); {n_nf} notas")
                       + (f", {len(canceladas)} cancelada{'s' if len(canceladas) != 1 else ''} agora" if canceladas else "")
                       + (f", {len(devolucoes)} devoluç{'ões' if len(devolucoes) != 1 else 'ão'} nova{'s' if len(devolucoes) != 1 else ''}" if devolucoes else ""))
         saida(partes[-1])

@@ -84,10 +84,35 @@ class FiscalTest(TestCase):
         with mock.patch("erp.omie.configurado", return_value=True), mock.patch("subprocess.Popen") as popen:
             self.client.post("/vendas/fiscal/buscar-12-meses/")
         cmd = popen.call_args.args[0]
-        self.assertEqual(cmd[cmd.index("--so") + 1], "vendas")
+        self.assertEqual(cmd[cmd.index("--so") + 1], "notas")
         de = date.fromisoformat(cmd[cmd.index("--de") + 1])
         self.assertLessEqual(de, HOJE - timedelta(days=300))
 
     def test_sem_area_vendas_nao_abre(self):
         self.client.force_login(User.objects.create_user("op", "", "x"))
         self.assertEqual(self.client.get("/vendas/fiscal/").status_code, 403)
+
+
+class MesesSemNotasTest(TestCase):
+    def test_avisa_mes_com_faturamento_sem_notas(self):
+        from .models import Venda
+        adm = User.objects.create_user("adm", "", "x", is_staff=True)
+        self.client.force_login(adm)
+        antigo = (HOJE.replace(day=1) - timedelta(days=95)).replace(day=10)
+        Venda.objects.create(data=antigo, cliente="X", produto="1 - P", linha="Sacola", total=D(10), tipo_documento="Nota Fiscal", nota_fiscal="1")
+        gravar(nota("1"))
+        html = self.client.get("/vendas/fiscal/").content.decode()
+        self.assertIn("ainda não foram buscadas no Omie", html)
+        self.assertIn("não buscado", html)
+        self.assertIn("Buscar 12 meses no Omie", html)
+
+
+class SoNotasTest(TestCase):
+    def test_so_notas_nao_regrava_faturamento(self):
+        with mock.patch.object(omie, "buscar_vendas", side_effect=lambda de, ate, notas: notas.append(omie.cabecalho_nf(nota("50"), {}, {})) or []), \
+             mock.patch.object(omie, "buscar_notas_extras", return_value=[]), mock.patch("erp.fontes.substituir_omie") as subst, \
+             mock.patch.object(omie, "configurado", return_value=True):
+            msg = omie.sincronizar(HOJE - timedelta(days=300), HOJE, fluxo=False, vendas=True, saida=lambda *_: None, so_notas=True)
+        self.assertFalse(subst.called)
+        self.assertIn("só notas e impostos", msg)
+        self.assertTrue(N.objects.filter(numero="50").exists())

@@ -20,7 +20,8 @@
     <small>{{ n_canc }} cancelada{{ n_canc|pluralize }} · {{ pend.denegadas|length }} denegada{{ pend.denegadas|length|pluralize }} · {{ pend.devolucoes|length }} devoluç{{ pend.devolucoes|length|pluralize:"ão,ões" }}{% if pend.sem_impostos %} · {{ pend.sem_impostos|length }} sem impostos lidos{% endif %}</small></a>
 </div>
 
-{% if faltam_impostos %}<div class="card" style="border-color:#e8a46a"><p>⚠️ Alguns meses têm notas sem os impostos lidos (vieram do Omie antes desta tela existir). {% if user.is_staff %}Clique em <b>Buscar 12 meses no Omie</b> para preencher.{% else %}Peça ao administrador para buscar os 12 meses no Omie.{% endif %}</p>
+{% if faltam_impostos or meses_sem_notas %}<div class="card" style="border-color:#e8a46a"><p>⚠️ {% if meses_sem_notas %}As notas de <b>{{ meses_sem_notas|join:", " }}</b> ainda não foram buscadas no Omie (o ERP passou a guardar as notas com os impostos agora; a atualização do dia a dia busca só do mês anterior até hoje).{% else %}Alguns meses têm notas sem os impostos lidos (vieram do Omie antes desta tela).{% endif %}
+{% if user.is_staff %} Clique em <b>Buscar 12 meses no Omie</b>: leva alguns minutos e só precisa ser feito uma vez.{% else %} Peça ao administrador para buscar os 12 meses no Omie.{% endif %}</p>
 {% if user.is_staff %}<form method="post" action="{% url 'fiscal_buscar' %}">{% csrf_token %}<button class="btn">🔄 Buscar 12 meses no Omie</button></form>{% endif %}</div>{% endif %}
 
 {% if por_empresa %}<div class="card"><h2>Por empresa · {{ rot_mes }}</h2><div class="tabela"><table>
@@ -32,10 +33,11 @@
 <div style="height:260px"><canvas id="g"></canvas></div></div>
 
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Mês a mês</h2>
-<a class="btn sec nao-imprimir" href="?mes={{ mes }}&exportar=1">Exportar notas de {{ rot_mes }} (Excel, com impostos)</a></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap" class="nao-imprimir">{% if user.is_staff %}<form method="post" action="{% url 'fiscal_buscar' %}">{% csrf_token %}<button class="btn sec" title="Busca de novo no Omie as notas e impostos dos últimos 12 meses">🔄 Buscar 12 meses no Omie</button></form>{% endif %}
+<a class="btn sec" href="?mes={{ mes }}&exportar=1">Exportar notas de {{ rot_mes }} (Excel, com impostos)</a></div></div>
 <div class="tabela"><table>
 <tr><th>Mês</th><th class="n">Notas</th><th class="n">Valor</th><th class="n">ICMS</th><th class="n">ICMS ST</th><th class="n">IPI</th><th class="n">PIS</th><th class="n">COFINS</th><th class="n">Total impostos</th><th class="n">Carga</th></tr>
-{% for s in serie %}<tr{% if s.mes == mes %} style="background:#fdf6ee"{% endif %}><td><a href="?mes={{ s.mes }}">{{ s.rot }}</a>{% if s.sem_impostos %} <small class="neg" title="notas sem impostos lidos">⚠ {{ s.sem_impostos }}</small>{% endif %}</td>
+{% for s in serie %}<tr{% if s.mes == mes %} style="background:#fdf6ee"{% endif %}><td><a href="?mes={{ s.mes }}">{{ s.rot }}</a>{% if s.sem_impostos %} <small class="neg" title="notas sem impostos lidos">⚠ {{ s.sem_impostos }}</small>{% elif s.sem_notas %} <small class="neg" title="notas ainda não buscadas no Omie">⚠ não buscado</small>{% endif %}</td>
 <td class="n">{{ s.n }}</td><td class="n">{{ s.valor|brl }}</td><td class="n">{{ s.icms|brl }}</td><td class="n">{{ s.icms_st|brl }}</td><td class="n">{{ s.ipi|brl }}</td><td class="n">{{ s.pis|brl }}</td><td class="n">{{ s.cofins|brl }}</td><td class="n"><b>{{ s.impostos|brl }}</b></td><td class="n">{{ s.carga|pct }}</td></tr>{% endfor %}
 <tr style="font-weight:700;border-top:2px solid #ddd"><td>12 meses</td><td class="n">{{ tot12.n }}</td><td class="n">{{ tot12.valor|brl }}</td><td class="n">{{ tot12.icms|brl }}</td><td class="n">{{ tot12.icms_st|brl }}</td><td class="n">{{ tot12.ipi|brl }}</td><td class="n">{{ tot12.pis|brl }}</td><td class="n">{{ tot12.cofins|brl }}</td><td class="n">{{ tot12.impostos|brl }}</td><td class="n">{{ tot12.carga|pct }}</td></tr>
 </table></div></div>
