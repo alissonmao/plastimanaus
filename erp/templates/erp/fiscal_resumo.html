@@ -1,0 +1,44 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+{% include "erp/_fiscal_mes.html" %}
+<div class="kpis">
+  <div class="kpi"><small>Notas emitidas · {{ rot_mes }}</small><b>{{ m.valor|brl }}</b>
+    <small>{{ m.n }} nota{{ m.n|pluralize }} de saída{% if n_canc %} · <a href="{% url 'fat_canceladas' %}?de={{ mes }}-01" class="neg">{{ n_canc }} cancelada{{ n_canc|pluralize }}</a>{% else %}, sem canceladas{% endif %}</small>
+    {% if var_valor is not None %}<small class="{% if var_valor >= 0 %}ok{% else %}neg{% endif %}">{% if var_valor >= 0 %}▲{% else %}▼{% endif %} {{ var_valor|pct }} vs {{ comparando_parcial|yesno:"mesmo período do mês anterior,mês anterior" }}</small>{% endif %}</div>
+  <div class="kpi"><small>Impostos destacados</small><b>{{ m.impostos|brl }}</b>
+    <small>carga de {{ m.carga|pct }} sobre o valor das notas</small>
+    {% if var_imp is not None %}<small class="muted">{% if var_imp >= 0 %}▲{% else %}▼{% endif %} {{ var_imp|pct }} vs anterior</small>{% endif %}</div>
+  <div class="kpi"><small>ICMS destacado</small><b>{{ m.icms|brl }}</b>
+    <small>{{ m.icms_pct|pct }} do valor · ST {{ m.icms_st|brl }}</small>
+    {% if m.icms_desonerado %}<small class="muted" title="ICMS que deixou de ser cobrado por benefício (ex.: Zona Franca)">desonerado {{ m.icms_desonerado|brl }}</small>{% endif %}</div>
+  <div class="kpi"><small>PIS + COFINS</small><b>{{ pis_cofins|brl }}</b>
+    <small>PIS {{ m.pis|brl }} · COFINS {{ m.cofins|brl }}</small></div>
+  <div class="kpi"><small>IPI</small><b>{{ m.ipi|brl }}</b><small>tributos aproximados (Lei 12.741): {{ m.tributos_aprox|brl }}</small></div>
+  <a class="kpi kpi-link" href="{% url 'fat_devolvidas' %}?de={{ mes }}-01"><small>Devoluções de clientes</small><b>{{ dev_v|brl }}</b>
+    <small>{{ dev_n }} nota{{ dev_n|pluralize }} · faturamento líquido {{ liquido|brl }}</small></a>
+  <a class="kpi kpi-link" href="{% url 'fiscal_pendencias' %}?mes={{ mes }}"><small>Pendências de NF-e</small><b{% if n_pend %} class="neg"{% endif %}>{{ n_pend }}</b>
+    <small>{{ n_canc }} cancelada{{ n_canc|pluralize }} · {{ pend.denegadas|length }} denegada{{ pend.denegadas|length|pluralize }} · {{ pend.devolucoes|length }} devoluç{{ pend.devolucoes|length|pluralize:"ão,ões" }}{% if pend.sem_impostos %} · {{ pend.sem_impostos|length }} sem impostos lidos{% endif %}</small></a>
+</div>
+
+{% if faltam_impostos %}<div class="card" style="border-color:#e8a46a"><p>⚠️ Alguns meses têm notas sem os impostos lidos (vieram do Omie antes desta tela existir). {% if user.is_staff %}Clique em <b>Buscar 12 meses no Omie</b> para preencher.{% else %}Peça ao administrador para buscar os 12 meses no Omie.{% endif %}</p>
+{% if user.is_staff %}<form method="post" action="{% url 'fiscal_buscar' %}">{% csrf_token %}<button class="btn">🔄 Buscar 12 meses no Omie</button></form>{% endif %}</div>{% endif %}
+
+{% if por_empresa %}<div class="card"><h2>Por empresa · {{ rot_mes }}</h2><div class="tabela"><table>
+<tr><th>Empresa</th><th class="n">Notas</th><th class="n">Valor</th><th class="n">ICMS</th><th class="n">ICMS ST</th><th class="n">IPI</th><th class="n">PIS</th><th class="n">COFINS</th><th class="n">Carga</th></tr>
+{% for e in por_empresa %}<tr><td><b>{{ e.empresa__codigo|default:"—" }}</b></td><td class="n">{{ e.n }}</td><td class="n">{{ e.valor|brl }}</td><td class="n">{{ e.icms|brl }}</td><td class="n">{{ e.icms_st|brl }}</td><td class="n">{{ e.ipi|brl }}</td><td class="n">{{ e.pis|brl }}</td><td class="n">{{ e.cofins|brl }}</td><td class="n">{{ e.carga|pct }}</td></tr>{% endfor %}
+</table></div></div>{% endif %}
+
+<div class="card"><h2>Impostos nas notas de saída — últimos 12 meses</h2>
+<div style="height:260px"><canvas id="g"></canvas></div></div>
+
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Mês a mês</h2>
+<a class="btn sec nao-imprimir" href="?mes={{ mes }}&exportar=1">Exportar notas de {{ rot_mes }} (Excel, com impostos)</a></div>
+<div class="tabela"><table>
+<tr><th>Mês</th><th class="n">Notas</th><th class="n">Valor</th><th class="n">ICMS</th><th class="n">ICMS ST</th><th class="n">IPI</th><th class="n">PIS</th><th class="n">COFINS</th><th class="n">Total impostos</th><th class="n">Carga</th></tr>
+{% for s in serie %}<tr{% if s.mes == mes %} style="background:#fdf6ee"{% endif %}><td><a href="?mes={{ s.mes }}">{{ s.rot }}</a>{% if s.sem_impostos %} <small class="neg" title="notas sem impostos lidos">⚠ {{ s.sem_impostos }}</small>{% endif %}</td>
+<td class="n">{{ s.n }}</td><td class="n">{{ s.valor|brl }}</td><td class="n">{{ s.icms|brl }}</td><td class="n">{{ s.icms_st|brl }}</td><td class="n">{{ s.ipi|brl }}</td><td class="n">{{ s.pis|brl }}</td><td class="n">{{ s.cofins|brl }}</td><td class="n"><b>{{ s.impostos|brl }}</b></td><td class="n">{{ s.carga|pct }}</td></tr>{% endfor %}
+<tr style="font-weight:700;border-top:2px solid #ddd"><td>12 meses</td><td class="n">{{ tot12.n }}</td><td class="n">{{ tot12.valor|brl }}</td><td class="n">{{ tot12.icms|brl }}</td><td class="n">{{ tot12.icms_st|brl }}</td><td class="n">{{ tot12.ipi|brl }}</td><td class="n">{{ tot12.pis|brl }}</td><td class="n">{{ tot12.cofins|brl }}</td><td class="n">{{ tot12.impostos|brl }}</td><td class="n">{{ tot12.carga|pct }}</td></tr>
+</table></div></div>
+{% endblock %}
+{% block scripts %}<script>const G = {{ grafico|safe }};
+barras("g", G.labels, [{nome:"ICMS", valores:G.icms, cor:"#a4501b"}, {nome:"ICMS ST", valores:G.icms_st, cor:"#e8a46a"}, {nome:"IPI", valores:G.ipi, cor:"#6b7280"}, {nome:"PIS", valores:G.pis, cor:"#0f7a3d"}, {nome:"COFINS", valores:G.cofins, cor:"#1d4ed8"}], {moeda:true, empilhado:true});</script>{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+{% include "erp/_fiscal_mes.html" %}
+<div class="kpis">
+  <div class="kpi"><small>Dentro do Amazonas · {{ rot_mes }}</small><b>{{ dentro.valor|brl }}</b><small>{{ dentro.n }} nota{{ dentro.n|pluralize }} · {{ dentro.part|pct }} do total · ICMS {{ dentro.icms|brl }}</small></div>
+  <div class="kpi"><small>Outros estados (interestaduais)</small><b>{{ fora.valor|brl }}</b><small>{{ fora.n }} nota{{ fora.n|pluralize }} · {{ fora.part|pct }} do total · ICMS {{ fora.icms|brl }} · ST {{ fora.icms_st|brl }}</small></div>
+</div>
+<div class="card"><h2>Por estado do cliente · {{ rot_mes }}</h2>
+<p class="helptext">Estado do cadastro do cliente no Omie. Vendas para fora do Amazonas pedem atenção a ICMS interestadual, DIFAL e ST.</p>
+<div class="tabela"><table>
+<tr><th>UF</th><th>Estado</th><th class="n">Notas</th><th class="n">Valor</th><th class="n">Part.</th><th class="n">ICMS</th><th class="n">ICMS ST</th><th class="n" title="ICMS desonerado (benefício, ex.: Zona Franca)">Desonerado</th><th class="n">IPI</th><th class="n">PIS + COFINS</th><th class="n">Carga</th></tr>
+{% for r in rows %}<tr{% if r.dentro %} style="background:#fdf6ee"{% endif %}><td><b>{{ r.uf }}</b></td><td>{{ r.nome }}{% if r.dentro %} <small class="muted">(dentro do estado)</small>{% endif %}</td>
+<td class="n">{{ r.n }}</td><td class="n">{{ r.valor|brl }}</td><td class="n">{{ r.part|pct }}</td><td class="n">{{ r.icms|brl }}</td><td class="n">{{ r.icms_st|brl }}</td><td class="n">{{ r.icms_desonerado|brl }}</td><td class="n">{{ r.ipi|brl }}</td><td class="n">{{ r.pis|add:r.cofins|brl }}</td><td class="n">{{ r.carga|pct }}</td></tr>
+{% empty %}<tr><td colspan="11">Nenhuma nota de saída no mês.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

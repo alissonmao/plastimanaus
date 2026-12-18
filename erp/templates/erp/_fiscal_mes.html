@@ -1,0 +1,2 @@
+<form class="card filtros nao-imprimir" method="get"><label>Mês<select name="mes" onchange="this.form.submit()">{% for v, t in meses %}<option value="{{ v }}" {% if v == mes %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<span class="helptext" style="margin-left:auto">Impostos destacados nas NF-e de saída autorizadas, pela data de emissão. Não é a apuração final: créditos de entrada e incentivos da Zona Franca ficam com a contabilidade.</span></form>
