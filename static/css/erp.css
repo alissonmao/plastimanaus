@@ -286,3 +286,34 @@ main:has(.cli-sel)>h1{padding-right:330px;min-height:96px;margin-bottom:12px}   
 .card.atualizacao>div{display:flex;flex-direction:column;gap:2px}
 .card.atualizacao b{font-size:18px}
 .atu-rodando{color:#a4501b;font-weight:600}
+
+/* Menu lateral recolhível (botão « » no topo do menu ou Ctrl+B; a escolha fica guardada no navegador) */
+.side-topo{display:flex;align-items:flex-start;gap:6px}.side-topo .logo{flex:1;min-width:0}
+.menu-toggle{flex-shrink:0;width:28px;height:28px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:var(--side-fg);cursor:pointer;font-size:16px;line-height:1;padding:0}
+.menu-toggle:hover{background:rgba(255,255,255,.14)}
+.menu-toggle .ic-abr{display:none}.side .ic{width:20px;text-align:center;flex-shrink:0}
+.side summary .ic{display:inline-block;margin-right:6px}
+@media(min-width:801px){
+  html.menu-recolhido .side{width:64px;padding:14px 8px;overflow-x:hidden;transition:width .15s;z-index:30}
+  html.menu-recolhido .side .rot,html.menu-recolhido .side .user,html.menu-recolhido .side details a,html.menu-recolhido .side summary::after,html.menu-recolhido .side .direto .badge,html.menu-recolhido .side:not(:hover) .nova-aba{display:none}
+  html.menu-recolhido .side-topo{flex-direction:column;align-items:center}
+  html.menu-recolhido .side .logo{padding:4px;width:44px}html.menu-recolhido .side .logo img{height:32px;max-width:100%;object-fit:contain}
+  html.menu-recolhido .menu-toggle .ic-rec{display:none}html.menu-recolhido .menu-toggle .ic-abr{display:inline}
+  html.menu-recolhido .side a.direto,html.menu-recolhido .side summary{display:flex;justify-content:center;padding:9px 0;gap:0}
+  html.menu-recolhido .side summary .ic{margin:0}
+  /* passando o mouse no menu recolhido, ele abre por cima da tela (sem empurrar o conteúdo) */
+  html.menu-recolhido .app{padding-left:64px}
+  html.menu-recolhido .side{position:fixed;left:0;top:0;height:100vh}
+  html.menu-recolhido .side:hover{width:250px;padding:14px 10px;box-shadow:8px 0 24px rgba(0,0,0,.25)}
+  html.menu-recolhido .side:hover .rot,html.menu-recolhido .side:hover .direto .badge{display:inline}
+  html.menu-recolhido .side:hover details a{display:flex}
+  html.menu-recolhido .side:hover .user{display:block}html.menu-recolhido .side:hover summary::after{display:block}
+  html.menu-recolhido .side:hover a.direto,html.menu-recolhido .side:hover summary{display:flex;justify-content:flex-start;padding:7px 10px;gap:8px}
+  html.menu-recolhido .side:hover summary .rot{flex:1}
+  html.menu-recolhido .side:hover summary{padding:8px 10px}html.menu-recolhido .side:hover summary .ic{margin-right:6px}
+  html.menu-recolhido .side:hover .side-topo{flex-direction:row;align-items:flex-start}
+  html.menu-recolhido .side:hover .logo{width:auto;padding:8px}html.menu-recolhido .side:hover .logo img{height:56px}
+}
+@media(max-width:800px){html.menu-recolhido .side>details,html.menu-recolhido .side>a,html.menu-recolhido .side>form{display:none}
+  html.menu-recolhido .menu-toggle .ic-rec{display:none}html.menu-recolhido .menu-toggle .ic-abr{display:inline}}
+@media print{.menu-toggle{display:none}}
