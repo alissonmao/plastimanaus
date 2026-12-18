@@ -206,3 +206,16 @@ main.lv .lv-sun th{border-bottom:1px solid var(--lv-border)}
 main.lv .lv-sun tr.g td{border-bottom:1px solid var(--lv-border)}
 main.lv .lv-sun tr.c td{border-bottom:1px solid rgba(226,232,240,.5)}
 main.lv .lv-sun tr.g:hover td{background:rgba(237,243,244,.5)}
+/* Faturamento → Visão geral: abas por tema (os filtros ficam em cima, valem para todas as abas) */
+.lv-abas{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid var(--lv-border);padding:6px 0 0;position:sticky;top:0;z-index:4;background:var(--lv-bg,#f4f4f4)}
+.lv-abas>button{border:1px solid var(--lv-border);border-bottom:0;background:var(--lv-card);border-radius:8px 8px 0 0;padding:8px 14px;font:500 14px/20px var(--lv-sans);color:var(--lv-muted-fg);cursor:pointer;margin-bottom:-1px}
+.lv-abas>button.on{background:#a4501b;border-color:#a4501b;color:#fff}
+.lv-abas>button:hover:not(.on){color:var(--lv-fg)}
+.lv-abas-mes{margin-left:auto;display:flex;align-items:center;gap:8px;padding-bottom:6px;min-width:220px}
+.lv-abas-mes .lbl{font-size:12px;color:var(--lv-muted-fg)}
+.lv-abas-mes>details,.lv-abas-mes>div{flex:1}
+.lv-aba[hidden],.lv-abas-mes[hidden]{display:none!important}
+/* botão "Importar planilha" não fica atrás dos seletores de empresa/clientes */
+main.lv:has(.seletores) .lv-cab{padding-right:240px}
+main.lv:has(.cli-sel) .lv-cab{padding-right:340px}
+@media (max-width:800px){main.lv:has(.seletores) .lv-cab{padding-right:0}}

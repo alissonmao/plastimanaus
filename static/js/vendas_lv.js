@@ -102,6 +102,22 @@
   const guardarPeriodo = () => { try { localStorage.setItem(PERIODO, JSON.stringify({ de: st.de, ate: st.ate })); } catch (e) {} };
   const st = { de: guardado.de, ate: guardado.ate, linhas: [], grupos: [], cores: [], vend: [], cid: [], uf: [], doc: "", cli: "", prod: "", g: "mes",
     mesesSel: null, prodSel: null, prodMexeu: false, cliEvo: [], vendSel: null };
+  // Abas da Visão geral (a escolhida fica guardada no navegador e no endereço: #aba=clientes)
+  const ABAS = [["geral", "Evolução"], ["produtos", "Linhas e produtos"], ["clientes", "Clientes"], ["vendedores", "Vendedores e canais"],
+                ["regioes", "Cidades e estados"], ["itens", "Itens faturados"]];
+  const ABA_K = "lv-vendas-aba", abaOk = a => ABAS.some(([k]) => k === a);
+  st.aba = (() => { const h = (location.hash.match(/aba=(\w+)/) || [])[1]; if (abaOk(h)) return h;
+    try { const g = localStorage.getItem(ABA_K); return abaOk(g) ? g : "geral"; } catch (e) { return "geral"; } })();
+  function mostrarAba() {
+    document.querySelectorAll("#corpo .lv-aba").forEach(p => { p.hidden = p.dataset.pane !== st.aba; });
+    document.querySelectorAll("#corpo .lv-abas [data-aba]").forEach(b => { b.classList.toggle("on", b.dataset.aba === st.aba); b.setAttribute("aria-selected", b.dataset.aba === st.aba); });
+    document.querySelectorAll("#corpo [data-so]").forEach(x => { x.hidden = !x.dataset.so.split(" ").includes(st.aba); });
+    // gráficos desenhados com a aba escondida: ajustam o tamanho ao aparecer
+    requestAnimationFrame(() => { if (window.Chart) Object.values(Chart.instances || {}).forEach(c => { try { c.resize(); } catch (e) {} }); });
+  }
+  document.addEventListener("click", e => { const b = e.target.closest("#corpo .lv-abas [data-aba]"); if (!b) return;
+    st.aba = b.dataset.aba; try { localStorage.setItem(ABA_K, st.aba); } catch (x) {}
+    history.replaceState(null, "", `${location.pathname}${location.search}#aba=${st.aba}`); mostrarAba(); });
   const ordemLinhas = Object.keys(COR_LINHA);
   const opLinhas = [...new Set(TODAS.map(e => e.linha))].sort((a, b) => { const i = x => { const k = ordemLinhas.indexOf(x); return k < 0 ? ordemLinhas.length : k; }; return i(a) - i(b) || a.localeCompare(b, "pt-BR"); });
   const opGrupos = [...new Set(TODAS.map(grupoK))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
@@ -208,22 +224,31 @@
         ${varK("R$/kg médio", U.rsKg == null ? "—" : H(U.rsKg), variacao(U.rsKg, W.rsKg))}${varK("Clientes ativos", fmt.num(U.clientes, 0), variacao(U.clientes, W.clientes))}
         ${varK("Itens faturados", fmt.num(U.itens, 0), variacao(U.itens, W.itens))}${varK("Ticket médio/cliente", U.ticket == null ? "—" : H(U.ticket), variacao(U.ticket, W.ticket))}</div>
       ${V ? `<p class="lv-nota">Comparação com ${fmt.data(V.ini)} a ${fmt.data(V.fim)} (mesma duração).</p>` : ""}
+      <nav class="lv-abas" role="tablist">${ABAS.map(([k, t]) => `<button type="button" role="tab" data-aba="${k}" class="${st.aba === k ? "on" : ""}">${t}</button>`).join("")}
+        <span class="lv-abas-mes" data-so="produtos clientes"><span class="lbl">Mês</span>${meses0.html}</span></nav>
+      <div class="lv-aba lv-stack" data-pane="geral">
       <div class="lv-g xl3">${panel("Faturamento por período (R$)", canvas("gPer", 320), { classe: "span2" })}</div>
       <div class="lv-g lg2">${panel("R$/kg da sacola/bobina por período", canvas("gRsKg", 240))}${panel("Clientes ativos por período", canvas("gCliP", 240))}</div>
+      </div>
+      <div class="lv-aba lv-stack" data-pane="produtos">
       <div id="cardProd"></div>
-      <div class="lv-campo" style="width:min(320px,100%)"><span class="lbl">Mês (gráficos abaixo)</span>${meses0.html}</div>
       ${panel("Faturamento por grupo", Ye.length ? canvas("gGrupo", 220) : vazio())}
       <div class="lv-g lg2">${rLinha.html}${rCor.html}</div>
       <section><h2 class="lv-h2">Faturamento por cor em cada linha</h2>${lc.length ? `<div class="lv-g lg2">${rLC.map(r => r.html).join("")}</div>` : vazio()}</section>
-      <div class="lv-g lg2">${panel(`Clientes (R$ e %) · ${fmt.num(Ge.length, 0)}`, rank(Ge.map(e => ({ ...e, valor: e.total })), { cor: CLI_ATIVOS, rowH: 24, visivel: 15, yW: 160, maxC: 28, direita: 110,
-          rotulo: e => `${Z(e.total)} · ${P(e.pct)}`, titulo: e => `${e.nome}\nFaturamento: ${H(e.total)} (${P(e.pct)})` }))}
-        ${panel(`Produtos (R$, kg e %) · ${fmt.num(Ke.length, 0)}`, rank(Ke.map(e => ({ ...e, valor: e.total })), { cor: C.chart[0], rowH: 24, visivel: 15, yW: 210, maxC: 38, direita: 160, corItem: e => Q(e.linha ?? ""),
+      <div class="lv-g">${panel(`Produtos (R$, kg e %) · ${fmt.num(Ke.length, 0)}`, rank(Ke.map(e => ({ ...e, valor: e.total })), { cor: C.chart[0], rowH: 24, visivel: 15, yW: 210, maxC: 38, direita: 160, corItem: e => Q(e.linha ?? ""),
           rotulo: e => `${Z(e.total)} · ${P(e.pct)}${e.kg ? ` · ${N0(e.kg)} kg` : ""}`, titulo: e => `${e.nome}\nFaturamento: ${H(e.total)} (${P(e.pct)})${e.kg ? ` · ${N0(e.kg)} kg` : ""}` })
           + (Ke.length ? `<div class="lv-leg-c" style="justify-content:flex-start">${[...new Set(Ke.map(e => e.linha).filter(Boolean))].map(l => `<span><i style="background:${Q(l)}"></i>${esc(l)}</span>`).join("")}</div>` : ""))}</div>
+      </div>
+      <div class="lv-aba lv-stack" data-pane="clientes">
+      <div class="lv-g">${panel(`Clientes (R$ e %) · ${fmt.num(Ge.length, 0)}`, rank(Ge.map(e => ({ ...e, valor: e.total })), { cor: CLI_ATIVOS, rowH: 24, visivel: 15, yW: 220, maxC: 40, direita: 110,
+          rotulo: e => `${Z(e.total)} · ${P(e.pct)}`, titulo: e => `${e.nome}\nFaturamento: ${H(e.total)} (${P(e.pct)})` }))}</div>
       <div id="cardEvoCli"></div>
-      <div id="secoes" class="lv-stack" style="--g:24px"></div>
       <div id="cardResumo"></div>
-      <div id="cardDet"></div>`;
+      </div>
+      <div class="lv-aba lv-stack" data-pane="vendedores"><div id="secVend"></div><div id="secDoc"></div></div>
+      <div class="lv-aba lv-stack" data-pane="regioes"><div id="secGeo"></div></div>
+      <div class="lv-aba lv-stack" data-pane="itens"><div id="cardDet"></div></div>`;
+    mostrarAba();
     meses0.ligar();
     // Faturamento por período (empilhado por linha, coluna de média e linha da média)
     if (Me.length) novo("gPer", { type: "bar", data: { labels: Me.map(p => p.label), datasets: Pe.map((l, i) => ({ label: l, data: Me.map(p => p.linhas[l] ?? 0), stack: "a",
@@ -309,7 +334,7 @@
 
   // Canal de documento, Vendedores, Geografia e Estados
   function secoes(B) {
-    const box = document.getElementById("secoes"), tot = B.reduce((a, e) => a + e.total, 0);
+    const tot = B.reduce((a, e) => a + e.total, 0);
     const docs = ranking(B, docK), serieDoc = serieChave(B, st.g, docK, ["Nota Fiscal", "Recibo"]), rec = docs.find(e => e.nome === "Recibo");
     const vs = vendedores(B), opV = vs.map(e => e.nome);
     if (st.vendSel !== null) st.vendSel = st.vendSel.filter(v => opV.includes(v));
@@ -328,14 +353,14 @@
     const corUF = e => e === "AM" ? GEO.Manaus : e === "Outras UFs" ? C.muted : UF_COR[(idxUF.get(e) ?? 0) % UF_COR.length];
     const secao = (t, h) => `<section class="lv-secao">${`<h2>${t}</h2>`}${h}</section>`;
     const kk = (r, v, s) => kpi(r, v, { grande: false, sub: s });
-    box.innerHTML = secao("Canal de documento", `<div class="lv-kg md4">${kk("% vendido por recibo", rec ? P(rec.pct) : "0,0%", rec ? H(rec.total) : "")}${kk("Nota Fiscal", H(docs.find(e => e.nome === "Nota Fiscal")?.total ?? 0))}</div>
-        <div class="lv-g lg2">${rDoc.html}${panel("Nota Fiscal x Recibo por período (R$)", serieDoc.length ? canvas("gDocP", 280) : vazio())}</div>`)
-      + secao("Vendedores", panel("Faturamento por vendedor (R$, %, clientes e ticket/pedido)", vs.length ? canvas("gVend", 200) : vazio())
+    document.getElementById("secDoc").innerHTML = secao("Canal de documento", `<div class="lv-kg md4">${kk("% vendido por recibo", rec ? P(rec.pct) : "0,0%", rec ? H(rec.total) : "")}${kk("Nota Fiscal", H(docs.find(e => e.nome === "Nota Fiscal")?.total ?? 0))}</div>
+        <div class="lv-g lg2">${rDoc.html}${panel("Nota Fiscal x Recibo por período (R$)", serieDoc.length ? canvas("gDocP", 280) : vazio())}</div>`);
+    document.getElementById("secVend").innerHTML = secao("Vendedores", panel("Faturamento por vendedor (R$, %, clientes e ticket/pedido)", vs.length ? canvas("gVend", 200) : vazio())
         + panel("Evolução por vendedor (R$)", `<div class="lv-campo" style="width:min(320px,100%);margin-bottom:12px"><span class="lbl">Vendedores</span>${mV.html}</div><div id="gEvoVendBox"></div>`)
         + panel("Matriz vendedor × linha (R$)", mtz.linhasMatriz.length ? tabela([{ t: "Vendedor" }, ...mtz.linhas.map(l => ({ t: `<span class="lv-sq" style="background:${Q(l)};margin-right:4px"></span>${esc(l)}`, r: 1 })), { t: "Total", r: 1 }],
           mtz.linhasMatriz.map(e => `<tr><td>${esc(e.nome)}</td>${mtz.linhas.map(l => { const n = e.valores[l] ?? 0, r = Math.max(0, Math.min(1, n / maxM));
-            return `<td class="r" ${r ? `style="background:rgba(24,101,117,${(r * .45).toFixed(3)})"` : ""}>${n ? H(n) : ""}</td>`; }).join("")}<td class="r" style="font-weight:600">${H(e.total)}</td></tr>`), { maxH: "460px" }) : vazio()))
-      + secao("Geografia", `<div class="lv-kg md4">${kk("Manaus", H(reg.find(e => e.nome === "Manaus")?.total ?? 0), P(reg.find(e => e.nome === "Manaus")?.pct ?? 0))}${kk("Interior", H(interior?.total ?? 0), P(interior?.pct ?? 0))}</div>
+            return `<td class="r" ${r ? `style="background:rgba(24,101,117,${(r * .45).toFixed(3)})"` : ""}>${n ? H(n) : ""}</td>`; }).join("")}<td class="r" style="font-weight:600">${H(e.total)}</td></tr>`), { maxH: "460px" }) : vazio()));
+    document.getElementById("secGeo").innerHTML = secao("Geografia", `<div class="lv-kg md4">${kk("Manaus", H(reg.find(e => e.nome === "Manaus")?.total ?? 0), P(reg.find(e => e.nome === "Manaus")?.pct ?? 0))}${kk("Interior", H(interior?.total ?? 0), P(interior?.pct ?? 0))}</div>
         <div class="lv-g lg3">${panel("Faturamento por cidade (top 15 + Outras)", cid.length ? canvas("gCid", 200) : vazio(), { classe: "span2" })}${rReg.html}</div>
         <div class="lv-g">${panel(`Bairros de Manaus (R$, % e clientes) · ${fmt.num(bairros.length, 0)}`, rank(bairros, { cor: GEO.Manaus, rowH: 26, visivel: 20, yW: 170, maxC: 28, direita: 170,
           rotulo: e => `${Z(e.total)} · ${P(e.pct)} · ${e.clientes} cli`, titulo: e => `${e.nome}\nFaturamento: ${H(e.total)} (${P(e.pct)}) · ${e.clientes} clientes` }))}</div>
