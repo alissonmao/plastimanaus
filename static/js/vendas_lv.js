@@ -6,7 +6,7 @@
     .map((r, i) => ({ ...r, id: i, total: Number(r.total) || 0 }));
 
   // ---------- cores (iguais às variáveis CSS do Lovable)
-  const COR_LINHA = { Sacola: "#2563eb", "Saco de lixo": "#2f9e44", "Outros sacos": "#868e96", Bobina: "#d98a2e", Masterbatch: "#7048e8", "Resinas e compostos": "#c2255c", "Não recorrente": "#d24c49" };
+  const COR_LINHA = { Sacola: "#2563eb", "Saco de lixo": "#2f9e44", "Outros sacos": "#868e96", Bobina: "#d98a2e", Masterbatch: "#7048e8", PIGMENTO: "#f06595", "Resinas e compostos": "#c2255c", "Não recorrente": "#d24c49" };
   const Q = l => COR_LINHA[l] ?? C.muted;
   const MAP_COR = { AZUL: "blue", LEITOSA: "milky", BRANCA: "white", PRETO: "black", "PRETO REFORÇADO": "black", VERDE: "green", "REFORÇADO": "reinforced" };
   const SALES_COR = { blue: "#1c7ed6", milky: "#e9ecef", white: "#ffffff", black: "#212529", green: "#2f9e44", reinforced: "#868e96", unknown: "#ced4da" };
