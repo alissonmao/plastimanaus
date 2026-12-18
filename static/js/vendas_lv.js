@@ -94,10 +94,13 @@
 
   // ---------- estado e filtros
   const ultima = TODAS.length ? TODAS[TODAS.length - 1].data : new Date().toISOString().slice(0, 10);
-  // Abre sempre no mês atual (do dia 1 ao último dia do mês)
+  // Abre no último período escolhido pelo usuário (guardado no navegador); na primeira vez, no mês atual
   const _h = new Date(), _p = n => String(n).padStart(2, "0");
   const MES_INI = `${_h.getFullYear()}-${_p(_h.getMonth() + 1)}-01`, MES_FIM = `${_h.getFullYear()}-${_p(_h.getMonth() + 1)}-${_p(new Date(_h.getFullYear(), _h.getMonth() + 1, 0).getDate())}`;
-  const st = { de: MES_INI, ate: MES_FIM, linhas: [], grupos: [], cores: [], vend: [], cid: [], uf: [], doc: "", cli: "", prod: "", g: "mes",
+  const PERIODO = "lv-vendas-periodo", dataOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+  const guardado = (() => { try { const g = JSON.parse(localStorage.getItem(PERIODO)) || {}; return { de: dataOk(g.de) ? g.de : MES_INI, ate: dataOk(g.ate) ? g.ate : MES_FIM }; } catch (e) { return { de: MES_INI, ate: MES_FIM }; } })();
+  const guardarPeriodo = () => { try { localStorage.setItem(PERIODO, JSON.stringify({ de: st.de, ate: st.ate })); } catch (e) {} };
+  const st = { de: guardado.de, ate: guardado.ate, linhas: [], grupos: [], cores: [], vend: [], cid: [], uf: [], doc: "", cli: "", prod: "", g: "mes",
     mesesSel: null, prodSel: null, prodMexeu: false, cliEvo: [], vendSel: null };
   const ordemLinhas = Object.keys(COR_LINHA);
   const opLinhas = [...new Set(TODAS.map(e => e.linha))].sort((a, b) => { const i = x => { const k = ordemLinhas.indexOf(x); return k < 0 ? ordemLinhas.length : k; }; return i(a) - i(b) || a.localeCompare(b, "pt-BR"); });
@@ -135,8 +138,8 @@
     nb.addEventListener("click", () => { const d = nb.closest("details"); d.querySelectorAll("input[data-i]").forEach(c => c.checked = false); d.querySelector("summary .trunc").textContent = "Todas";
       [() => st.linhas = [], () => st.grupos = [], () => st.cores = []][i](); render(); }); } });
   const deb = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-  document.getElementById("fDe").addEventListener("change", e => { st.de = e.target.value; render(); });
-  document.getElementById("fAte").addEventListener("change", e => { st.ate = e.target.value; render(); });
+  document.getElementById("fDe").addEventListener("change", e => { st.de = e.target.value; guardarPeriodo(); render(); });
+  document.getElementById("fAte").addEventListener("change", e => { st.ate = e.target.value; guardarPeriodo(); render(); });
   document.getElementById("fDoc").addEventListener("change", e => { st.doc = e.target.value; render(); });
   document.getElementById("fG").addEventListener("change", e => { st.g = e.target.value; render(); });
   document.getElementById("fCli").addEventListener("input", deb(e => { st.cli = e.target.value; render(); }));
