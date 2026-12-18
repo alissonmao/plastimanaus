@@ -5,13 +5,15 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="{% static 'js/graficos.js' %}"></script>
 <script>if(window.top!==window.self)document.documentElement.classList.add("emb")</script>
+<script>try{if(localStorage.getItem("menu-recolhido")==="1")document.documentElement.classList.add("menu-recolhido")}catch(e){}</script>
 {% block head %}{% endblock %}
 {% if tem_secretaria %}<script src="{% static 'js/voz.js' %}"></script>{% endif %}
 </head><body><div class="app">
 <nav class="side">
-  <div class="logo"><img src="{% static 'img/logo.png' %}" alt="Plasti Manaus"></div>
-  {% for sec in menu %}{% if sec.direto %}<a class="direto {% if sec.aberta %}on{% endif %}" href="{{ sec.itens.0.url }}">{{ sec.icone }} {{ sec.titulo }}{% if sec.badge %} <span class="badge">{{ sec.badge }}</span>{% endif %}</a>
-  {% else %}<details class="sec" {% if sec.aberta %}open{% endif %}><summary>{{ sec.icone }} {{ sec.titulo }}</summary>
+  <div class="side-topo"><div class="logo"><img src="{% static 'img/logo.png' %}" alt="Plasti Manaus"></div>
+    <button type="button" class="menu-toggle" aria-label="Recolher ou abrir o menu" title="Recolher o menu (Ctrl+B)"><span class="ic-rec">«</span><span class="ic-abr">»</span></button></div>
+  {% for sec in menu %}{% if sec.direto %}<a class="direto {% if sec.aberta %}on{% endif %}" href="{{ sec.itens.0.url }}" title="{{ sec.titulo }}"><span class="ic">{{ sec.icone }}</span><span class="rot">{{ sec.titulo }}</span>{% if sec.badge %} <span class="badge">{{ sec.badge }}</span>{% endif %}</a>
+  {% else %}<details class="sec" {% if sec.aberta %}open{% endif %}><summary title="{{ sec.titulo }}"><span class="ic">{{ sec.icone }}</span><span class="rot">{{ sec.titulo }}</span></summary>
     {% for it in sec.itens %}<a href="{{ it.url }}" class="{% if it.ativo %}on{% endif %}">{{ it.label }}</a>{% endfor %}
   </details>{% endif %}{% endfor %}
   <form method="post" action="{% url 'logout' %}">{% csrf_token %}<div class="user">{{ user.get_full_name|default:user.username }} · <button class="btn sec" style="padding:2px 8px">Sair</button></div></form>
@@ -32,5 +34,10 @@
   <button class="angel-mic" title="Aperte e fale com a Angel (ou segure a barra de espaço)">🎙️</button></div>{% endif %}
 {{ rotina_abas|json_script:"rotina-abas" }}<script src="{% static 'js/relatorio.js' %}?v=1"></script>
 <script src="{% static 'js/abas.js' %}?v=1" data-usuario="{{ user.pk }}"></script>
+<script>(function(){var h=document.documentElement,b=document.querySelector(".menu-toggle");if(!b)return;
+function alternar(){var r=h.classList.toggle("menu-recolhido");try{localStorage.setItem("menu-recolhido",r?"1":"0")}catch(e){}
+b.title=r?"Abrir o menu (Ctrl+B)":"Recolher o menu (Ctrl+B)";setTimeout(function(){if(window.Chart)Object.values(Chart.instances||{}).forEach(function(c){try{c.resize()}catch(e){}})},220)}
+b.title=h.classList.contains("menu-recolhido")?"Abrir o menu (Ctrl+B)":"Recolher o menu (Ctrl+B)";b.addEventListener("click",alternar);
+document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==="b"||e.key==="B")&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")&&!(document.activeElement||{}).isContentEditable){e.preventDefault();alternar()}})})();</script>
 {% block scripts %}{% endblock %}
 </body></html>
