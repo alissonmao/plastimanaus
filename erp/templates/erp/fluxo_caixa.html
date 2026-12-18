@@ -28,6 +28,15 @@
   <div class="lv-kpi"><div class="rot">Atrasados a pagar</div><div class="val danger">{{ kpis.atrasados_pagar|rs }}</div><div class="sub">{{ kpis.qtd_atrasados_pagar|num:0 }} contas</div><div class="dica">Parte do em aberto a pagar já vencida (situação Atrasado ou Atrasado com boleto gerado).</div></div>
 </div>
 
+<nav class="lv-abas" role="tablist" id="abasFluxo">
+  <button type="button" role="tab" data-aba="evolucao">Evolução e saldo</button>
+  <button type="button" role="tab" data-aba="aberto">Contas em aberto</button>
+  <button type="button" role="tab" data-aba="grupos">Gastos e entradas por grupo</button>
+  <button type="button" role="tab" data-aba="categorias">Categorias</button>
+  <button type="button" role="tab" data-aba="pessoas">Clientes e fornecedores</button>
+  <button type="button" role="tab" data-aba="lancamentos">Lançamentos</button>
+</nav>
+<div class="lv-aba lv-stack" data-pane="evolucao">
 <section class="lv-panel"><header><h2>{{ t_serie }}</h2><div class="lv-acoes-card" style="justify-content:flex-start">{% include "erp/_lv_periodo.html" %}{% include "erp/_lv_status.html" with compacto=1 dir=1 %}
   {% if mostrar_mes %}<select data-campo="mes" aria-label="Mês da visão diária" style="width:96px">{% for m, r in rot_meses_rows %}<option value="{{ m }}" {% if m == mes %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>{% endif %}</div></header>
   <div class="corpo"><div class="lv-chart" style="height:340px"><canvas id="gSerie"></canvas></div></div></section>
@@ -44,6 +53,8 @@
       {% else %}<p class="lv-vazio">Sem dados no filtro</p>{% endif %}</div>{% endfor %}</div></div></section>
 </div>
 
+</div>
+<div class="lv-aba lv-stack" data-pane="aberto">
 <section class="lv-panel" id="aberto"><header><h2>Contas em aberto por data (R$)</h2>
   <select data-campo="ab" aria-label="Tipo de conta em aberto" style="width:128px"><option value="receber" {% if modo_ab == 'receber' %}selected{% endif %}>A receber</option><option value="pagar" {% if modo_ab == 'pagar' %}selected{% endif %}>A pagar</option><option value="ambos" {% if modo_ab == 'ambos' %}selected{% endif %}>Ambos</option></select></header>
   <div class="corpo"><p class="lv-sub">Todas as situações, exceto Pago e Recebido · data de emissão</p>
@@ -54,6 +65,9 @@
       <p class="lv-total">Total em aberto {% if modo_ab == 'receber' %}a receber{% elif modo_ab == 'pagar' %}a pagar{% else %}líquido (receber − pagar){% endif %}: <strong class="num">{{ aberto.total|rs }}</strong> · {{ aberto.qtd|num:0 }} títulos · <span id="pAberto"></span></p>
     {% else %}<p class="lv-vazio">Nenhuma conta em aberto no filtro</p>{% endif %}</div></section>
 
+<div id="paneSituacao"></div>
+</div>
+<div class="lv-aba lv-stack" data-pane="grupos">
 <section class="lv-panel"><header><h2>{{ t_gastos_grupo }}</h2>{% include "erp/_lv_acoes.html" %}</header>
   <div class="corpo"><div class="lv-chart" id="wGastosGrupo"><canvas id="gGastosGrupo"></canvas></div><p class="lv-vazio" id="vGastosGrupo" hidden>Sem dados no filtro</p></div></section>
 
@@ -70,6 +84,8 @@
 <section class="lv-panel"><header><h2>{{ t_evo_grupo }}</h2>{% include "erp/_lv_acoes.html" %}</header>
   <div class="corpo"><div class="lv-chart" style="height:340px"><canvas id="gEvoGrupo"></canvas></div></div></section>
 
+</div>
+<div class="lv-aba lv-stack" data-pane="categorias">
 <section class="lv-panel"><header><h2>{{ t_cats }}</h2>{% include "erp/_lv_acoes.html" %}</header>
   <div class="corpo" id="cCats"><div class="lv-eixo-fixo"><div class="y"><div class="lv-chart" style="height:420px"><canvas id="gCatsY"></canvas></div></div>
     <div class="rolar lv-thin"><div class="lv-chart" id="wCats" style="height:420px"><canvas id="gCats"></canvas></div></div></div></div></section>
@@ -77,15 +93,21 @@
 <section class="lv-panel"><header><h2>{{ t_evo_cat }}</h2>{% include "erp/_lv_acoes.html" with com_categoria=1 %}</header>
   <div class="corpo"><div class="lv-chart" style="height:380px"><canvas id="gEvoCat"></canvas></div></div></section>
 
+</div>
+<div class="lv-aba lv-stack" data-pane="pessoas">
 <div class="lv-grid2">
   <section class="lv-panel"><header><h2>{{ t_cli }}</h2>{% include "erp/_lv_acoes.html" %}</header><div class="corpo" id="rCli"></div></section>
   <section class="lv-panel"><header><h2>{{ t_forn }}</h2>{% include "erp/_lv_acoes.html" %}</header><div class="corpo" id="rForn"></div></section>
 </div>
 
+</div>
+<div class="lv-aba lv-stack" data-pane="situacao-mover">
 <section class="lv-panel"><header><h2>Situação das contas</h2></header><div class="corpo">
   <div class="lv-tabela lv-thin" style="max-height:50vh"><table><thead><tr><th>Situação</th><th class="r">Quantidade</th><th class="r">A receber</th><th class="r">A pagar</th></tr></thead><tbody>
   {% for s, q, rec, pag in situacoes %}<tr><td>{{ s }}</td><td class="r">{{ q|num:0 }}</td><td class="r">{{ rec|rs }}</td><td class="r neg">{{ pag|rs }}</td></tr>{% endfor %}</tbody></table></div></div></section>
 
+</div>
+<div class="lv-aba lv-stack" data-pane="lancamentos">
 <section class="lv-panel" id="lancamentos"><header><h2>{{ t_lanc }}</h2>
   <div class="lv-acoes-card">{% include "erp/_lv_periodo_pop.html" %}
     <label class="lv-tipo"><span>Tipo:</span><select data-campo="tipo" aria-label="Tipo de lançamento"><option value="todos">Todos</option><option value="entradas" {% if l_tipo == 'entradas' %}selected{% endif %}>Entradas</option><option value="gastos" {% if l_tipo == 'gastos' %}selected{% endif %}>Gastos</option></select></label>
@@ -105,5 +127,7 @@
     {% if pag > 1 %}<a class="lv-btn" data-guarda href="?{{ qs_pag }}&p={{ pag|add:-1 }}#lancamentos">Anterior</a>{% else %}<span class="lv-btn off">Anterior</span>{% endif %}
     {% if pag < paginas %}<a class="lv-btn" data-guarda href="?{{ qs_pag }}&p={{ pag|add:1 }}#lancamentos">Próxima</a>{% else %}<span class="lv-btn off">Próxima</span>{% endif %}</div></div>
 </section>
+</div>
 </div>{% endblock %}
-{% block scripts %}<script>const G = {{ graf|safe }};</script><script src="{% static 'js/fluxo.js' %}"></script>{% endblock %}
+{% block scripts %}<script>const G = {{ graf|safe }};</script><script src="{% static 'js/fluxo.js' %}"></script>
+<script src="{% static 'js/abas_pagina.js' %}?v=1" data-abas="#abasFluxo" data-chave="lv-fluxo-aba" data-ancoras='{"aberto":"aberto","lancamentos":"lancamentos"}'></script>{% endblock %}
