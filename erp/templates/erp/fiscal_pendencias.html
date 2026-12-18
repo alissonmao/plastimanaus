@@ -1,0 +1,12 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+{% include "erp/_fiscal_mes.html" %}
+{% for titulo, lista, ajuda in blocos %}
+<div class="card"><h2>{{ titulo }} <span class="badge">{{ lista|length }}</span></h2><p class="helptext">{{ ajuda }}</p>
+{% if lista %}<div class="tabela"><table><tr><th>Emissão</th><th>NF</th><th>Cliente</th><th>Situação</th><th class="n">Valor</th><th></th></tr>
+{% for n in lista %}<tr><td>{{ n.emissao|date:"d/m/Y" }}</td><td><a href="{% url 'fat_danfe' n.pk %}" target="_blank" rel="noopener">{{ n.numero }}</a></td><td>{{ n.cliente|truncatechars:50 }}</td>
+<td>{{ n.get_situacao_display }}{% if n.cancelada_em %} em {{ n.cancelada_em|date:"d/m" }}{% endif %}</td><td class="n">{{ n.valor|brl }}</td>
+<td><a class="btn sec" style="padding:2px 8px" href="{% url 'fat_danfe' n.pk %}" target="_blank" rel="noopener">Ver nota</a></td></tr>{% endfor %}
+</table></div>{% else %}<p class="muted">Nada no mês.</p>{% endif %}</div>
+{% endfor %}
+{% endblock %}

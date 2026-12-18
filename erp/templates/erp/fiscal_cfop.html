@@ -1,0 +1,12 @@
+{% extends "erp/base.html" %}{% load fmt %}
+{% block conteudo %}
+{% include "erp/_fiscal_mes.html" %}
+<div class="card"><h2>Por CFOP · {{ rot_mes }}</h2>
+<p class="helptext">Valor dos itens das notas de saída por CFOP (natureza da operação). 5xxx = dentro do estado, 6xxx = outro estado, 7xxx = exterior. Confira se cada operação está com o CFOP esperado.</p>
+<div class="tabela"><table>
+<tr><th>CFOP</th><th>Operação</th><th class="n">Notas</th><th class="n">Valor dos itens</th><th class="n">Part.</th></tr>
+{% for r in rows %}<tr><td><b>{{ r.cfop|slice:":1" }}.{{ r.cfop|slice:"1:" }}</b></td><td>{{ r.desc|default:"—" }}</td><td class="n">{{ r.notas }}</td><td class="n">{{ r.valor|brl }}</td><td class="n">{{ r.part|pct }}</td></tr>
+{% empty %}<tr><td colspan="5">Nenhum item com CFOP no mês. Os CFOPs chegam na atualização com o Omie.</td></tr>{% endfor %}
+{% if rows %}<tr style="font-weight:700;border-top:2px solid #ddd"><td colspan="3">Total</td><td class="n">{{ total|brl }}</td><td></td></tr>{% endif %}
+</table></div></div>
+{% endblock %}

@@ -412,7 +412,18 @@ def cabecalho_nf(nf, clis, vends, tipo="saida") -> dict | None:
         id_omie = int(id_omie) if id_omie else None
     except (TypeError, ValueError):
         id_omie = None
-    return dict(id_omie=id_omie, numero=numero, serie=str(ide.get("serie") or "").strip()[:5],
+    cfops = {}
+    for i in det:
+        pr = i.get("prod") or {}
+        cf = str(pr.get("CFOP") or pr.get("cfop") or pr.get("cCFOP") or "").replace(".", "").strip()
+        if cf:
+            cfops[cf] = float(Decimal(str(cfops.get(cf, 0))) + dec(pr.get("vTotItem") or pr.get("vProd")))
+    imp = dict(impostos_lidos=any(k in tot for k in ("vICMS", "vPIS", "vCOFINS", "vIPI")),
+               valor_produtos=dec(tot.get("vProd")), desconto=dec(tot.get("vDesc")), frete=dec(tot.get("vFrete")),
+               base_icms=dec(tot.get("vBC")), icms=dec(tot.get("vICMS")), icms_st=dec(tot.get("vST")),
+               icms_desonerado=dec(tot.get("vICMSDeson")), ipi=dec(tot.get("vIPI")), pis=dec(tot.get("vPIS")),
+               cofins=dec(tot.get("vCOFINS")), tributos_aprox=dec(tot.get("vTotTrib")), cfops=cfops)
+    return dict(**imp, id_omie=id_omie, numero=numero, serie=str(ide.get("serie") or "").strip()[:5],
                 chave=str(compl.get("cChaveNFe") or nf.get("cChaveNFe") or "").strip()[:60], emissao=emissao,
                 cancelada_em=data_omie(ide.get("dCan")) if ide.get("dCan") else None, situacao=sit,
                 cliente=(cli.get("razao_social") or dest.get("cRazao") or "—")[:300],
