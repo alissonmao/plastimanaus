@@ -20,7 +20,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--de", type=date.fromisoformat)
         parser.add_argument("--ate", type=date.fromisoformat)
-        parser.add_argument("--so", choices=["fluxo", "vendas"])
+        parser.add_argument("--so", choices=["fluxo", "vendas", "notas"], help="notas: só as NF-e e impostos (tela Fiscal), sem regravar o faturamento")
         parser.add_argument("--usuario", default="agendado")
         parser.add_argument("--registro", type=int, help="id de SincronizacaoOmie já criado pela tela")
         parser.add_argument("--ano-corrente", action="store_true", help="de 1º de janeiro (do ano de 60 dias atrás) até hoje — usado pela auditoria")
@@ -62,11 +62,12 @@ class Command(BaseCommand):
         for emp in empresas:
             with omie.com_empresa(emp):
                 try:
-                    msg = omie.sincronizar(de, ate, fluxo=so != "vendas", vendas=so != "fluxo", saida=self.stdout.write, registro=reg)
+                    msg = omie.sincronizar(de, ate, fluxo=so not in ("vendas", "notas"), vendas=so != "fluxo", saida=self.stdout.write,
+                                           registro=reg, so_notas=so == "notas")
                 except Exception as e:
                     erros.append(f"[{emp.codigo}] {e}")
                     continue
-                if so != "vendas":
+                if so not in ("vendas", "notas"):
                     for nome, func in (("Saldos das contas", omie.atualizar_saldos), ("Pedidos de venda", omie.sincronizar_pedidos),
                                        ("Estoque", omie.sincronizar_estoque)):
                         try:  # complementos: não derrubam a sincronização
